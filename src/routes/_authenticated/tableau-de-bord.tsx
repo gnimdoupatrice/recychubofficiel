@@ -11,6 +11,12 @@ import { AppShell, StatusBadge } from "@/components/AppShell";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { ReasonDialog } from "@/components/ReasonDialog";
+import { CollectorContact } from "@/components/CollectorContact";
+import { cancellationAllowed, reasonLabel } from "@/lib/cancellation";
+import { cancellationRpc, type CancellationDetail } from "@/lib/cancellation-api";
+import { useOnline } from "@/lib/offline";
 
 export const Route = createFileRoute("/_authenticated/tableau-de-bord")({
   head: () => ({
@@ -44,6 +50,8 @@ function Dashboard() {
 /* ---------------- Ménage ---------------- */
 function HouseholdHome({ name }: { name: string }) {
   const qc = useQueryClient();
+  const online = useOnline();
+  const [cancelId, setCancelId] = useState<string | null>(null);
   const { data: mats = [] } = useMaterials();
   const { data: decls = [], isLoading } = useQuery({
     queryKey: ["my-declarations"],
@@ -53,15 +61,16 @@ function HouseholdHome({ name }: { name: string }) {
         .select("*, tours(tour_date, companies(name))")
         .order("created_at", { ascending: false });
       if (error) throw error;
-      return data;
+      return data as (typeof data[number] & Partial<CancellationDetail>)[];
     },
   });
   const cancel = useMutation({
-    mutationFn: async (id: string) => {
-      const { error } = await supabase.rpc("cancel_declaration", { _id: id });
-      if (error) throw error;
+    mutationFn: async ({ id, code, detail }: { id: string; code: string; detail: string }) => {
+      if (!navigator.onLine) throw new Error("Reconnectez-vous pour confirmer l’annulation. Votre déclaration reste active.");
+      await cancellationRpc("cancel_declaration", { _id: id, _reason: code, _detail: detail });
     },
-    onSuccess: () => { toast.success("Déclaration annulée"); qc.invalidateQueries({ queryKey: ["my-declarations"] }); },
+    onSuccess: () => { setCancelId(null); toast.success("Déclaration annulée"); qc.invalidateQueries({ queryKey: ["my-declarations"] }); },
+    onError: (e: Error) => toast.error(e.message),
   });
   const matName = (id: string) => mats.find((m) => m.id === id)?.name ?? id;
   const active = decls.filter((d) => d.status === "pending" || d.status === "scheduled");
@@ -80,7 +89,7 @@ function HouseholdHome({ name }: { name: string }) {
 
       <h2 className="mt-8 text-lg font-bold">Mes déclarations</h2>
       {isLoading ? <p className="mt-3 text-muted-foreground">Chargement…</p> : decls.length === 0 ? (
-        <Empty text="Aucune déclaration pour l'instant. Déclarez vos plastiques ou métaux pour qu'une entreprise passe les acheter." />
+        <Empty text="Aucune déclaration pour l'instant. Proposez vos matières à la vente ou en don." />
       ) : (
         <ul className="mt-3 space-y-3">
           {decls.map((d) => (
@@ -103,15 +112,17 @@ function HouseholdHome({ name }: { name: string }) {
                   {isDonation(d.note) ? <>{Number(d.collected_kg)} kg collectés · 🎁 Don pour l'environnement</> : <>{Number(d.collected_kg)} kg × {formatFcfa(Number(d.price_per_kg))} = {formatFcfa(Number(d.collected_kg) * Number(d.price_per_kg))}</>}
                 </p>
               )}
-              {(d.status === "pending" || d.status === "scheduled") && (
-                <button onClick={() => confirm("Annuler cette déclaration ?") && cancel.mutate(d.id)} className="mt-3 text-sm font-semibold text-destructive">
-                  Annuler
-                </button>
-              )}
+              {d.status === "cancelled" && <p className="mt-3 text-sm text-muted-foreground">{d.cancelled_by === "company" ? "Non collecté" : "Annulé"} · {reasonLabel(d.cancellation_reason ?? null)}{d.cancellation_detail ? ` — ${d.cancellation_detail}` : ""}{d.cancelled_at ? ` · ${formatDate(d.cancelled_at)}` : ""}</p>}
+              {(d.status === "pending" || d.status === "scheduled") && (cancellationAllowed(d.status, d.tours?.tour_date ?? null) ?
+                <div className="mt-3"><Button variant="ghost" disabled={!online} className="min-h-11 text-destructive" onClick={() => setCancelId(d.id)}>Annuler</Button>{!online && <p className="text-xs text-muted-foreground">Annulation disponible au retour du réseau.</p>}</div>
+                : <CollectorContact declarationId={d.id} />)}
             </li>
           ))}
         </ul>
       )}
+      {cancelId && <ReasonDialog key={cancelId} open onClose={() => setCancelId(null)} busy={cancel.isPending}
+        warning={decls.find((d) => d.id === cancelId)?.status === "scheduled" ? "Le collecteur a déjà organisé votre passage. Confirmer l’annulation le retirera de sa tournée." : undefined}
+        onConfirm={(code, detail) => cancel.mutate({ id: cancelId, code, detail })} />}
     </AppShell>
   );
 }

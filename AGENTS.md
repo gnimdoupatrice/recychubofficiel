@@ -19,3 +19,7 @@
 - State transitions (assign, release, complete, cancel) go through security-definer RPCs, not direct UPDATEs.
 - Offline: query cache persisted to localStorage; writes made offline go to the outbox in `src/lib/offline.ts` and flush on reconnect. No service worker yet (app shell still needs network to open).
 - Sale vs donation intent is encoded as a `[DON]` prefix in declarations.note via `src/lib/declaration-form.ts`; works offline and needs no schema change.
+- Cancellation uses validated reason RPCs and a database trigger; date-only tour cutoffs use UTC midnight to protect the collection day.
+- Cancelled stops detach from tours to revoke household personal-data access; restricted tour_incidents snapshots preserve alerts without identity or address.
+- External schema SQL is delivered in db/ for manual activation; pending API types live in cancellation-api.ts without modifying generated types.
+- Time-sensitive cancellations and stop incidents require live confirmation; never show an offline request as successfully cancelled.

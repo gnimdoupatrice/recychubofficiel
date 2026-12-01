@@ -9,6 +9,9 @@ import { useMe, formatDate } from "@/lib/auth";
 import { isDonation } from "@/lib/declaration-form";
 import { AppShell, StatusBadge } from "@/components/AppShell";
 import { Input } from "@/components/ui/input";
+import { ReasonDialog } from "@/components/ReasonDialog";
+import { cancellationRpc } from "@/lib/cancellation-api";
+import { cancellationRate, reasonLabel } from "@/lib/cancellation";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({
@@ -55,6 +58,13 @@ function Supervision() {
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("decl");
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("all");
+  const [cancelId, setCancelId] = useState<string | null>(null);
+  const report = useQuery({ queryKey: ["admin", "cancellations"], queryFn: () => cancellationRpc("admin_cancellation_report", {}) });
+  const cancel = useMutation({
+    mutationFn: ({ id, code, detail }: { id: string; code: string; detail: string }) => cancellationRpc("admin_cancel_declaration", { _id: id, _reason: code, _detail: detail }),
+    onSuccess: () => { setCancelId(null); toast.success("Déclaration annulée"); qc.invalidateQueries({ queryKey: ["admin"] }); },
+    onError: (e: Error) => toast.error(e.message),
+  });
   const stats = useQuery({ queryKey: ["admin", "stats"], queryFn: () => rpc<Stats>("admin_stats") });
   const users = useQuery({ queryKey: ["admin", "users"], queryFn: () => rpc<U[]>("admin_users"), enabled: tab === "users" });
   const decls = useQuery({ queryKey: ["admin", "decls"], queryFn: () => rpc<D[]>("admin_declarations"), enabled: tab === "decl" });
@@ -94,6 +104,16 @@ function Supervision() {
         </div>
       )}
 
+      {report.data && <section className="mt-4 border-y border-border py-3">
+        <h2 className="text-sm font-semibold">Annulations et incidents</h2>
+        <div className="mt-2 grid grid-cols-3 gap-2">
+          <Kpi icon={Package} label="Annulées" value={report.data.cancelled} sub="Ménage / admin" />
+          <Kpi icon={Package} label="Taux" value={`${cancellationRate(report.data.cancelled, report.data.total)} %`} sub="Toutes déclarations" />
+          <Kpi icon={Truck} label="Non collectées" value={report.data.not_collected} sub="Incidents terrain" />
+        </div>
+        <ul className="mt-2 space-y-1">{report.data.reasons.map((r) => <li key={`${r.reason}-${r.quartier}`} className="flex items-start justify-between gap-3 text-xs"><span>{reasonLabel(r.reason)} · {r.quartier}</span><b>{r.count}</b></li>)}</ul>
+      </section>}
+      {report.error && <p role="alert" className="mt-3 text-sm text-destructive">Suivi des annulations : {report.error.message}</p>}
       <div role="tablist" className="mt-5 grid grid-cols-3 gap-1 rounded-2xl bg-muted p-1">
         {TABS.map((t) => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => { setTab(t.id); setStatus("all"); }}
@@ -125,9 +145,13 @@ function Supervision() {
                 </div>
                 <StatusBadge status={d.status} />
               </div>
+              {d.status === "cancelled" && (() => {
+                const info = report.data?.details.find((x) => x.id === d.id);
+                return <p className="mt-2 text-xs text-muted-foreground">{info?.cancelled_by === "company" ? "Non collecté" : "Annulé"} · {reasonLabel(info?.cancellation_reason ?? null)}{info?.cancellation_detail ? ` — ${info.cancellation_detail}` : ""}{info?.cancelled_at ? ` · ${new Date(info.cancelled_at).toLocaleString("fr-FR")}` : ""}{info?.cancelled_by ? ` · ${info.cancelled_by === "household" ? "Ménage" : info.cancelled_by === "company" ? "Collecteur" : "Administrateur"}` : ""}</p>;
+              })()}
               <Actions phone={d.phone}>
                 {d.status === "scheduled" && <ActBtn onClick={() => run("admin_release_declaration", d.id, "Retirer de la tournée et remettre en attente ?")}>Remettre en attente</ActBtn>}
-                {(d.status === "pending" || d.status === "scheduled") && <ActBtn danger onClick={() => run("admin_cancel_declaration", d.id, "Annuler cette déclaration ?")}>Annuler</ActBtn>}
+                {(d.status === "pending" || d.status === "scheduled") && <ActBtn danger onClick={() => setCancelId(d.id)}>Annuler</ActBtn>}
               </Actions>
             </li>
           ))}
@@ -162,6 +186,7 @@ function Supervision() {
           )}
         </ul>
       )}
+      {cancelId && <ReasonDialog key={cancelId} open onClose={() => setCancelId(null)} busy={cancel.isPending} warning="L’annulation sera enregistrée au nom de l’administrateur et signalée dans la tournée." onConfirm={(code, detail) => cancel.mutate({ id: cancelId, code, detail })} />}
     </AppShell>
   );
 }

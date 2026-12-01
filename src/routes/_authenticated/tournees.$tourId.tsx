@@ -9,6 +9,10 @@ import { formatDate, formatFcfa } from "@/lib/auth";
 import { AppShell, StatusBadge } from "@/components/AppShell";
 import { Input } from "@/components/ui/input";
 import { enqueue, isNetworkError, useOutbox } from "@/lib/offline";
+import { Button } from "@/components/ui/button";
+import { ReasonDialog } from "@/components/ReasonDialog";
+import { cancellationRpc } from "@/lib/cancellation-api";
+import { reasonLabel } from "@/lib/cancellation";
 
 export const Route = createFileRoute("/_authenticated/tournees/$tourId")({
   head: () => ({
@@ -37,7 +41,8 @@ function TourDetail() {
     queryKey: ["my-prices-tour"],
     queryFn: async () => {
       const { data: u } = await supabase.auth.getUser();
-      return (await supabase.from("company_prices").select("*").eq("company_id", u.user!.id)).data ?? [];
+      if (!u.user) throw new Error("Reconnectez-vous pour accéder à la tournée");
+      return (await supabase.from("company_prices").select("*").eq("company_id", u.user.id)).data ?? [];
     },
   });
   const { data: tour, isLoading } = useQuery({
@@ -49,6 +54,7 @@ function TourDetail() {
     },
   });
   const refresh = () => {
+    qc.invalidateQueries({ queryKey: ["tour-incidents", tourId] });
     qc.invalidateQueries({ queryKey: ["tour", tourId] });
     qc.invalidateQueries({ queryKey: ["my-tours"] });
     qc.invalidateQueries({ queryKey: ["open-declarations"] });
@@ -64,6 +70,7 @@ function TourDetail() {
     mutationFn: async (id: string) => { const { error } = await supabase.rpc("release_from_tour", { _id: id }); if (error) throw error; },
     onSuccess: refresh,
   });
+  const incidents = useQuery({ queryKey: ["tour-incidents", tourId], queryFn: () => cancellationRpc("tour_incident_history", { _tour: tourId }), refetchInterval: 30000 });
 
   if (isLoading) return <AppShell title="Tournée"><p className="text-muted-foreground">Chargement…</p></AppShell>;
   if (!tour) return <AppShell title="Tournée"><p className="text-muted-foreground">Tournée introuvable.</p></AppShell>;
@@ -82,15 +89,25 @@ function TourDetail() {
         <h2 className="text-2xl font-bold capitalize">{formatDate(tour.tour_date)}</h2>
         {tour.note && <p className="mt-1 text-sm opacity-80">{tour.note}</p>}
         <p className="mt-3 text-sm">{stops.length} arrêt(s) · {stops.filter((s) => s.status === "collected").length} collecté(s) · {formatFcfa(total)} payés</p>
+        <p className="mt-1 text-sm">{incidents.data?.filter((i) => i.kind === "cancelled").length ?? 0} annulation(s) · {incidents.data?.filter((i) => i.kind === "not_collected").length ?? 0} non collecté(s)</p>
       </div>
 
       <ul className="mt-5 space-y-3">
         {stops.map((d, i) => (
           <Stop key={d.id} index={i + 1} d={d} material={matName(d.material_id)} defaultPrice={priceFor(d.material_id)}
-            editable={tour.status === "planned"} onDone={refresh} onRelease={() => release.mutate(d.id)} />
+            editable={tour.status === "planned"} incidentAllowed={tour.tour_date <= new Date().toISOString().slice(0, 10)} onDone={refresh} onRelease={() => release.mutate(d.id)} />
         ))}
       </ul>
       {stops.length === 0 && <p className="mt-4 text-sm text-muted-foreground">Aucun arrêt. Ajoutez des ménages depuis le tableau de bord.</p>}
+      {incidents.error && <p role="alert" className="mt-3 text-sm text-destructive">Suivi des incidents : {incidents.error.message}</p>}
+      {(incidents.data?.length ?? 0) > 0 && <section className="mt-5">
+        <h3 className="font-semibold">Arrêts à ne plus effectuer</h3>
+        <ul className="mt-2 space-y-2">{incidents.data?.map((i) => <li key={i.id} className="rounded-lg border border-destructive/30 bg-destructive/5 p-3">
+          <p className="text-sm font-semibold text-destructive">{i.kind === "not_collected" ? "Non collecté" : "Annulé"} · {matName(i.material_id)} · {i.estimated_kg} kg</p>
+          <p className="text-sm">{i.quartier} · {reasonLabel(i.reason)}</p>
+          <p className="text-xs text-muted-foreground">{i.actor === "household" ? "Ménage" : i.actor === "admin" ? "Administrateur" : "Collecteur"} · {new Date(i.created_at).toLocaleString("fr-FR")}</p>
+        </li>)}</ul>
+      </section>}
 
       {tour.status === "planned" && (
         <div className="mt-6 grid grid-cols-2 gap-3">
@@ -104,10 +121,11 @@ function TourDetail() {
 
 type Decl = { id: string; quartier: string; city: string; address: string; note: string; estimated_kg: number; status: string; collected_kg: number | null; price_per_kg: number | null; material_id: string };
 
-function Stop({ index, d, material, defaultPrice, editable, onDone, onRelease }: {
-  index: number; d: Decl; material: string; defaultPrice?: number | undefined; editable: boolean; onDone: () => void; onRelease: () => void;
+function Stop({ index, d, material, defaultPrice, editable, incidentAllowed, onDone, onRelease }: {
+  index: number; d: Decl; material: string; defaultPrice?: number | undefined; editable: boolean; incidentAllowed: boolean; onDone: () => void; onRelease: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [incidentOpen, setIncidentOpen] = useState(false);
   const pending = useOutbox().some((o) => o.kind === "complete_stop" && o.args._id === d.id);
   const [kg, setKg] = useState(String(d.estimated_kg));
   const [price, setPrice] = useState(isDonation(d.note) ? "0" : defaultPrice != null ? String(defaultPrice) : "");
@@ -127,6 +145,14 @@ function Stop({ index, d, material, defaultPrice, editable, onDone, onRelease }:
       toast.success(r === "queued" ? "Pesée gardée sur le téléphone, envoi au retour du réseau" : "Collecte enregistrée");
       setOpen(false); if (r === "sent") onDone();
     },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const report = useMutation({
+    mutationFn: async ({ code, detail }: { code: string; detail: string }) => {
+      if (!navigator.onLine) throw new Error("Reconnectez-vous pour confirmer l’incident. L’arrêt reste actif.");
+      await cancellationRpc("report_stop_incident", { _id: d.id, _reason: code, _detail: detail });
+    },
+    onSuccess: () => { setIncidentOpen(false); toast.success("Incident enregistré, arrêt clôturé sans pesée"); onDone(); },
     onError: (e: Error) => toast.error(e.message),
   });
   return (
@@ -149,9 +175,10 @@ function Stop({ index, d, material, defaultPrice, editable, onDone, onRelease }:
         <p className="mt-3 rounded-xl bg-warning p-2 text-sm font-semibold text-warning-foreground">Pesée enregistrée hors connexion : {don ? `${kg} kg (don)` : `${kg} kg × ${price} F`} — en attente d'envoi</p>
       )}
       {editable && d.status === "scheduled" && !open && !pending && (
-        <div className="mt-3 flex gap-2">
+        <div className="mt-3 flex flex-wrap gap-2">
           <button onClick={() => setOpen(true)} className="flex min-h-12 flex-1 items-center justify-center gap-1 rounded-full bg-primary py-3 text-sm font-semibold text-primary-foreground"><Check className="h-4 w-4" /> Collecté</button>
           <button onClick={onRelease} className="rounded-full border border-border px-4 py-2.5 text-sm font-semibold text-muted-foreground">Retirer</button>
+          {incidentAllowed && <Button variant="outline" className="min-h-11 w-full" onClick={() => setIncidentOpen(true)}>Signaler un incident</Button>}
         </div>
       )}
       {open && (
@@ -174,6 +201,7 @@ function Stop({ index, d, material, defaultPrice, editable, onDone, onRelease }:
           </div>
         </div>
       )}
+      {incidentOpen && <ReasonDialog open incident onClose={() => setIncidentOpen(false)} busy={report.isPending} warning="Cet arrêt sera clôturé sans poids collecté ni paiement. Le ménage verra le motif." onConfirm={(code, detail) => report.mutate({ code, detail })} />}
     </li>
   );
 }
