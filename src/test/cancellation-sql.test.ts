@@ -10,7 +10,7 @@ const admin = "44444444-4444-4444-8444-444444444444";
 const db = new PGlite();
 async function signIn(id: string) { await db.query("select set_config('test.uid',$1,false)", [id]); }
 async function declaration(status = "pending", days = 3) {
-  const tour = await db.query<{ id: string }>("insert into tours(company_id,tour_date,status) values ($1,current_date+$2,'planned') returning id", [company, days]);
+  const tour = await db.query<{ id: string }>("insert into tours(company_id,tour_date,status) values ($1,current_date+$2::integer,'planned') returning id", [company, days]);
   const tourId = tour.rows[0]?.id;
   if (!tourId) throw new Error("Missing test tour");
   const result = await db.query<{ id: string }>("insert into declarations(user_id,status,tour_id,material_id,quartier,estimated_kg) values ($1,$2,$3,'plastique','Tomdè',20) returning id", [household, status, status === "scheduled" ? tourId : null]);

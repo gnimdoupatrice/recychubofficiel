@@ -23,3 +23,4 @@
 - Cancelled stops detach from tours to revoke household personal-data access; restricted tour_incidents snapshots preserve alerts without identity or address.
 - External schema SQL is delivered in db/ for manual activation; pending API types live in cancellation-api.ts without modifying generated types.
 - Time-sensitive cancellations and stop incidents require live confirmation; never show an offline request as successfully cancelled.
+- Account role changes use an online-only, admin-checked SQL RPC with audit and serialized last-admin protection; admin is additive, while business-role changes preserve history and reject active operations.

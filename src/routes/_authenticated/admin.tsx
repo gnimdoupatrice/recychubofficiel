@@ -3,7 +3,7 @@ import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Users, Package, Truck, Scale, Phone, Search } from "lucide-react";
+import { Users, Package, Truck, Scale, Phone, Search, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useMe, formatDate } from "@/lib/auth";
 import { isDonation } from "@/lib/declaration-form";
@@ -12,6 +12,8 @@ import { Input } from "@/components/ui/input";
 import { ReasonDialog } from "@/components/ReasonDialog";
 import { cancellationRpc } from "@/lib/cancellation-api";
 import { cancellationRate, reasonLabel } from "@/lib/cancellation";
+import { AccountRoleDialog } from "@/components/AccountRoleDialog";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({
@@ -55,6 +57,8 @@ function AdminPage() {
 
 function Supervision() {
   const qc = useQueryClient();
+  const { data: me } = useMe();
+  const [roleAccount, setRoleAccount] = useState<U | null>(null);
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("decl");
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("all");
@@ -178,7 +182,9 @@ function Supervision() {
                 </div>
                 <span className="h-fit rounded-full bg-secondary px-2 py-0.5 text-[11px] font-semibold text-secondary-foreground">{u.role.includes("admin") ? "Admin" : u.role.includes("company") ? "Entreprise" : "Ménage"}</span>
               </div>
-              <Actions phone={u.phone} />
+              <Actions phone={u.phone}>
+                <Button variant="outline" size="sm" className="min-h-11" onClick={() => setRoleAccount(u)}><ShieldCheck />Gérer le rôle</Button>
+              </Actions>
             </li>
           ))}
           {(tab === "decl" ? fDecls : tab === "tours" ? fTours : fUsers).length === 0 && (
@@ -187,6 +193,7 @@ function Supervision() {
         </ul>
       )}
       {cancelId && <ReasonDialog key={cancelId} open onClose={() => setCancelId(null)} busy={cancel.isPending} warning="L’annulation sera enregistrée au nom de l’administrateur et signalée dans la tournée." onConfirm={(code, detail) => cancel.mutate({ id: cancelId, code, detail })} />}
+      {roleAccount && <AccountRoleDialog key={roleAccount.id} account={roleAccount} selfId={me?.id} onClose={() => setRoleAccount(null)} />}
     </AppShell>
   );
 }
