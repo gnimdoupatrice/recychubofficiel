@@ -1,5 +1,7 @@
 # Roadmap
-- [ ] Supervision des gisements en attente par quartier et coordination avec les collecteurs ; plan à valider avant implementation.
+- [ ] Supervision des gisements en attente par quartier et coordination avec les collecteurs ; plan validé, implémentation et vérification en cours.
+- [ ] Suspension/réactivation et suppression sécurisée des comptes ; bloquer les accès existants, protéger le dernier admin et préserver les opérations ; SQL externe et essai connecté nécessaires.
+- [ ] Audience : sessions anonymes/connectées, temps actif et conversion ; mesure légère, respect de la confidentialité et activation sur le site déployé nécessaires.
 - [ ] Gestion des rôles depuis l’administration : interface, confirmation et audit ; activation et essai connecté attendent le SQL sur la base externe.
 - [ ] Annulations avec motifs, limite de 24 h, incidents de tournée et statistiques ; activation et vérification réelle attendent l'exécution du SQL sur le projet externe.
 - [x] Corrections validées : liens d’accueil vers connexion, inscription entreprise équilibrée, déclaration compacte avec kg et matières distinctes ; tests réussis, parcours connecté non vérifié faute de session disponible.

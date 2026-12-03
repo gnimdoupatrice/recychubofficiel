@@ -14,6 +14,7 @@ import { cancellationRpc } from "@/lib/cancellation-api";
 import { cancellationRate, reasonLabel } from "@/lib/cancellation";
 import { AccountRoleDialog } from "@/components/AccountRoleDialog";
 import { Button } from "@/components/ui/button";
+import { AdminPending } from "@/components/AdminPending";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({
@@ -46,6 +47,7 @@ const TABS = [
   { id: "decl", label: "Déclarations" },
   { id: "tours", label: "Tournées" },
   { id: "users", label: "Comptes" },
+  { id: "pending", label: "Suivi" },
 ] as const;
 
 function AdminPage() {
@@ -118,14 +120,14 @@ function Supervision() {
         <ul className="mt-2 space-y-1">{report.data.reasons.map((r) => <li key={`${r.reason}-${r.quartier}`} className="flex items-start justify-between gap-3 text-xs"><span>{reasonLabel(r.reason)} · {r.quartier}</span><b>{r.count}</b></li>)}</ul>
       </section>}
       {report.error && <p role="alert" className="mt-3 text-sm text-destructive">Suivi des annulations : {report.error.message}</p>}
-      <div role="tablist" className="mt-5 grid grid-cols-3 gap-1 rounded-2xl bg-muted p-1">
+      <div role="tablist" aria-label="Supervision" className="mt-5 grid grid-cols-4 gap-1 rounded-2xl bg-muted p-1">
         {TABS.map((t) => (
-          <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => { setTab(t.id); setStatus("all"); }}
-            className={`rounded-xl py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${tab === t.id ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"}`}>{t.label}</button>
+          <Button key={t.id} id={`tab-${t.id}`} variant="ghost" role="tab" aria-selected={tab === t.id} aria-controls={t.id === "pending" ? "panel-pending" : undefined} onClick={() => { setTab(t.id); setStatus("all"); }}
+            className={`min-h-11 min-w-0 rounded-xl px-1 text-xs font-semibold sm:text-sm ${tab === t.id ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"}`}>{t.label}</Button>
         ))}
       </div>
 
-      <div className="relative mt-3">
+      {tab === "pending" ? <AdminPending /> : <><div className="relative mt-3">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom, téléphone, quartier, entreprise…" className="h-11 rounded-xl pl-9" />
       </div>
@@ -192,6 +194,7 @@ function Supervision() {
           )}
         </ul>
       )}
+      </>}
       {cancelId && <ReasonDialog key={cancelId} open onClose={() => setCancelId(null)} busy={cancel.isPending} warning="L’annulation sera enregistrée au nom de l’administrateur et signalée dans la tournée." onConfirm={(code, detail) => cancel.mutate({ id: cancelId, code, detail })} />}
       {roleAccount && <AccountRoleDialog key={roleAccount.id} account={roleAccount} selfId={me?.id} onClose={() => setRoleAccount(null)} />}
     </AppShell>
