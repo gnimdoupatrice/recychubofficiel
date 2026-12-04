@@ -56,16 +56,17 @@ function AuthPage() {
       const email = phoneToEmail(f.phone);
       if (!signup) {
         const { error: authError } = await supabase.auth.signInWithPassword({ email, password: f.password });
-        if (authError) { setError("Numéro ou mot de passe incorrect"); return; }
+        if (authError) { setError(authError.code === "user_banned" ? "Compte suspendu. Contactez l’administrateur." : "Numéro ou mot de passe incorrect"); return; }
       } else {
         const { data, error: authError } = await supabase.auth.signUp({
           email, password: f.password,
-          options: { emailRedirectTo: window.location.origin, data: { ...f, phone: normalizePhone(f.phone), role } },
+          options: { emailRedirectTo: window.location.origin, data: { phone: normalizePhone(f.phone), role, full_name: f.full_name, company_name: f.company_name, quartier: f.quartier, address: f.address, city: f.city } },
         });
         if (authError) {
           setError(authError.message.includes("registered") ? "Ce numéro a déjà un compte" : authError.message.includes("weak") ? "Mot de passe trop facile à deviner, choisissez-en un autre" : "Impossible de créer le compte. Réessayez."); return;
         }
         if (!data.session) { setError("Votre compte n’est pas encore connecté. Réessayez de vous connecter."); return; }
+        window.__lovableEvents?.track?.("project.account_created", { role: company ? "company" : "household" });
       }
       await navigate({ to: "/tableau-de-bord", replace: true });
     } catch {

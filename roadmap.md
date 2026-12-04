@@ -1,7 +1,7 @@
 # Roadmap
-- [ ] Supervision des gisements en attente par quartier et coordination avec les collecteurs ; plan validé, implémentation et vérification en cours.
-- [ ] Suspension/réactivation et suppression sécurisée des comptes ; bloquer les accès existants, protéger le dernier admin et préserver les opérations ; SQL externe et essai connecté nécessaires.
-- [ ] Audience : sessions anonymes/connectées, temps actif et conversion ; mesure légère, respect de la confidentialité et activation sur le site déployé nécessaires.
+- [ ] Supervision des gisements en attente par quartier et coordination avec les collecteurs ; code présent, 69 tests existants réussis ; activation du SQL externe et essai connecté attendus.
+- [ ] Suspension/réactivation et anonymisation sécurisée des comptes ; interface et SQL ajoutés ; activation du SQL externe et essai connecté nécessaires. Les données déjà mises en cache sur un téléphone hors connexion ne peuvent pas être effacées à distance.
+- [ ] Audience : inscription réussie instrumentée sans coordonnées ; fréquentation et temps actif via mesure intégrée ; affichage dans l’administration bloqué par l’absence d’un accès serveur aux statistiques. Visiteurs uniques et segmentation des comptes non disponibles dans la mesure intégrée.
 - [ ] Gestion des rôles depuis l’administration : interface, confirmation et audit ; activation et essai connecté attendent le SQL sur la base externe.
 - [ ] Annulations avec motifs, limite de 24 h, incidents de tournée et statistiques ; activation et vérification réelle attendent l'exécution du SQL sur le projet externe.
 - [x] Corrections validées : liens d’accueil vers connexion, inscription entreprise équilibrée, déclaration compacte avec kg et matières distinctes ; tests réussis, parcours connecté non vérifié faute de session disponible.

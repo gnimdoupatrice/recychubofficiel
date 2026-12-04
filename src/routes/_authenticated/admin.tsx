@@ -3,7 +3,7 @@ import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Users, Package, Truck, Scale, Phone, Search, ShieldCheck } from "lucide-react";
+import { Users, Package, Truck, Scale, Phone, Search, ShieldCheck, ShieldAlert } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useMe, formatDate } from "@/lib/auth";
 import { isDonation } from "@/lib/declaration-form";
@@ -15,6 +15,8 @@ import { cancellationRate, reasonLabel } from "@/lib/cancellation";
 import { AccountRoleDialog } from "@/components/AccountRoleDialog";
 import { Button } from "@/components/ui/button";
 import { AdminPending } from "@/components/AdminPending";
+import { AccountStatusDialog } from "@/components/AccountStatusDialog";
+import { getAccountStatuses, statusLabels, type AccountStatus } from "@/lib/admin-account-status";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({
@@ -61,6 +63,7 @@ function Supervision() {
   const qc = useQueryClient();
   const { data: me } = useMe();
   const [roleAccount, setRoleAccount] = useState<U | null>(null);
+  const [accessAccount, setAccessAccount] = useState<(U & { status: AccountStatus }) | null>(null);
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("decl");
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("all");
@@ -73,6 +76,9 @@ function Supervision() {
   });
   const stats = useQuery({ queryKey: ["admin", "stats"], queryFn: () => rpc<Stats>("admin_stats") });
   const users = useQuery({ queryKey: ["admin", "users"], queryFn: () => rpc<U[]>("admin_users"), enabled: tab === "users" });
+  const userIds = (users.data ?? []).map((user) => user.id);
+  const accountStates = useQuery({ queryKey: ["admin", "account-states", userIds], queryFn: () => getAccountStatuses(userIds), enabled: tab === "users" && userIds.length > 0, retry: false, staleTime: 0 });
+  const accountStatus = (id: string) => accountStates.data?.find((row) => row.id === id)?.status;
   const decls = useQuery({ queryKey: ["admin", "decls"], queryFn: () => rpc<D[]>("admin_declarations"), enabled: tab === "decl" });
   const tours = useQuery({ queryKey: ["admin", "tours"], queryFn: () => rpc<T[]>("admin_tours"), enabled: tab === "tours" });
 
@@ -88,12 +94,12 @@ function Supervision() {
   const match = (...v: (string | null | undefined)[]) => !needle || v.some((x) => x?.toLowerCase().includes(needle));
   const fDecls = useMemo(() => (decls.data ?? []).filter((d) => (status === "all" || d.status === status) && match(d.household, d.phone, d.quartier, d.company, d.material_id)), [decls.data, status, needle]);
   const fTours = useMemo(() => (tours.data ?? []).filter((t) => (status === "all" || t.status === status) && match(t.company, t.zone)), [tours.data, status, needle]);
-  const fUsers = useMemo(() => (users.data ?? []).filter((u) => (status === "all" || u.role.includes(status)) && match(u.full_name, u.phone, u.quartier)), [users.data, status, needle]);
+  const fUsers = useMemo(() => (users.data ?? []).filter((u) => (status === "all" || u.role.includes(status) || accountStates.data?.some((row) => row.id === u.id && row.status === status)) && match(u.full_name, u.phone, u.quartier)), [users.data, accountStates.data, status, needle]);
 
   const filters: Record<string, [string, string][]> = {
     decl: [["all", "Toutes"], ["pending", "En attente"], ["scheduled", "Acceptées"], ["collected", "Collectées"], ["cancelled", "Annulées"]],
     tours: [["all", "Toutes"], ["planned", "Lancées"], ["done", "Collectées"], ["cancelled", "Annulées"]],
-    users: [["all", "Tous"], ["household", "Ménages"], ["company", "Entreprises"], ["admin", "Admins"]],
+    users: [["all", "Tous"], ["household", "Ménages"], ["company", "Entreprises"], ["admin", "Admins"], ["suspended", "Suspendus"], ["anonymized", "Anonymisés"]],
   };
   const active = tab === "decl" ? decls : tab === "tours" ? tours : users;
 
@@ -137,6 +143,7 @@ function Supervision() {
         ))}
       </div>
 
+      {tab === "users" && accountStates.error && <p role="alert" className="mt-3 text-sm text-destructive">{accountStates.error.message}</p>}
       {active.isLoading ? <p className="mt-4 text-center text-sm text-muted-foreground">Chargement…</p> : active.error ? (
         <p className="mt-4 text-sm text-destructive">{(active.error as Error).message}</p>
       ) : (
@@ -179,13 +186,15 @@ function Supervision() {
               <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
                 <div className="min-w-0">
                   <p className="truncate font-semibold">{u.full_name || "Sans nom"}</p>
-                  <p className="truncate text-xs text-muted-foreground">{u.phone} · {u.quartier || "—"} · inscrit le {new Date(u.created_at).toLocaleDateString("fr-FR")}</p>
+                  <p className="truncate text-xs text-muted-foreground">{accountStatus(u.id) === "anonymized" ? "Coordonnées retirées" : `${u.phone} · ${u.quartier || "—"}`} · inscrit le {new Date(u.created_at).toLocaleDateString("fr-FR")}</p>
                   <p className="text-xs text-muted-foreground">{u.decl_count} déclaration(s)</p>
+                  {accountStatus(u.id) && <p className="mt-1 text-xs font-semibold text-muted-foreground">{statusLabels[accountStatus(u.id) ?? "active"]}</p>}
                 </div>
                 <span className="h-fit rounded-full bg-secondary px-2 py-0.5 text-[11px] font-semibold text-secondary-foreground">{u.role.includes("admin") ? "Admin" : u.role.includes("company") ? "Entreprise" : "Ménage"}</span>
               </div>
-              <Actions phone={u.phone}>
-                <Button variant="outline" size="sm" className="min-h-11" onClick={() => setRoleAccount(u)}><ShieldCheck />Gérer le rôle</Button>
+              <Actions phone={accountStatus(u.id) === "anonymized" ? null : u.phone}>
+                <Button variant="outline" size="sm" className="min-h-11" disabled={accountStatus(u.id) === "anonymized" || accountStatus(u.id) === "suspended"} onClick={() => setRoleAccount(u)}><ShieldCheck />Gérer le rôle</Button>
+                <Button variant="outline" size="sm" className="min-h-11" disabled={!accountStatus(u.id) || accountStates.isFetching || Boolean(accountStates.error)} onClick={() => { const current = accountStatus(u.id); if (current) setAccessAccount({ ...u, status: current }); }}><ShieldAlert />Gérer l’accès</Button>
               </Actions>
             </li>
           ))}
@@ -197,6 +206,7 @@ function Supervision() {
       </>}
       {cancelId && <ReasonDialog key={cancelId} open onClose={() => setCancelId(null)} busy={cancel.isPending} warning="L’annulation sera enregistrée au nom de l’administrateur et signalée dans la tournée." onConfirm={(code, detail) => cancel.mutate({ id: cancelId, code, detail })} />}
       {roleAccount && <AccountRoleDialog key={roleAccount.id} account={roleAccount} selfId={me?.id} onClose={() => setRoleAccount(null)} />}
+      {accessAccount && <AccountStatusDialog key={accessAccount.id} account={accessAccount} selfId={me?.id} onClose={() => setAccessAccount(null)} />}
     </AppShell>
   );
 }

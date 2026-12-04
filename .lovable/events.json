@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "events": {
+    "project.account_created": {
+      "event_schema_version": 1,
+      "description": "An account was created successfully and the app received its authenticated session.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "role": {
+            "enum": [
+              "household",
+              "company"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "role"
+        ],
+        "type": "object"
+      }
+    }
+  }
+}
