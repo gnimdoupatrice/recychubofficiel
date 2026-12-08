@@ -15,6 +15,7 @@ import { cancellationRate, reasonLabel } from "@/lib/cancellation";
 import { AccountRoleDialog } from "@/components/AccountRoleDialog";
 import { Button } from "@/components/ui/button";
 import { AdminPending } from "@/components/AdminPending";
+import { AdminRegistrations } from "@/components/AdminRegistrations";
 import { AccountStatusDialog } from "@/components/AccountStatusDialog";
 import { getAccountStatuses, statusLabels, type AccountStatus } from "@/lib/admin-account-status";
 
@@ -50,6 +51,7 @@ const TABS = [
   { id: "tours", label: "Tournées" },
   { id: "users", label: "Comptes" },
   { id: "pending", label: "Suivi" },
+  { id: "registrations", label: "Inscriptions" },
 ] as const;
 
 function AdminPage() {
@@ -126,14 +128,14 @@ function Supervision() {
         <ul className="mt-2 space-y-1">{report.data.reasons.map((r) => <li key={`${r.reason}-${r.quartier}`} className="flex items-start justify-between gap-3 text-xs"><span>{reasonLabel(r.reason)} · {r.quartier}</span><b>{r.count}</b></li>)}</ul>
       </section>}
       {report.error && <p role="alert" className="mt-3 text-sm text-destructive">Suivi des annulations : {report.error.message}</p>}
-      <div role="tablist" aria-label="Supervision" className="mt-5 grid grid-cols-4 gap-1 rounded-2xl bg-muted p-1">
+      <div role="tablist" aria-label="Supervision" className="mt-5 flex gap-1 overflow-x-auto rounded-2xl bg-muted p-1">
         {TABS.map((t) => (
-          <Button key={t.id} id={`tab-${t.id}`} variant="ghost" role="tab" aria-selected={tab === t.id} aria-controls={t.id === "pending" ? "panel-pending" : undefined} onClick={() => { setTab(t.id); setStatus("all"); }}
-            className={`min-h-11 min-w-0 rounded-xl px-1 text-xs font-semibold sm:text-sm ${tab === t.id ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"}`}>{t.label}</Button>
+          <Button key={t.id} id={`tab-${t.id}`} variant="ghost" role="tab" aria-selected={tab === t.id} aria-controls={t.id === "pending" ? "panel-pending" : t.id === "registrations" ? "panel-registrations" : undefined} onClick={() => { setTab(t.id); setStatus("all"); }}
+            className={`min-h-11 shrink-0 flex-1 rounded-xl px-2 text-xs font-semibold sm:text-sm ${tab === t.id ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"}`}>{t.label}</Button>
         ))}
       </div>
 
-      {tab === "pending" ? <AdminPending /> : <><div className="relative mt-3">
+      {tab === "registrations" ? <AdminRegistrations /> : tab === "pending" ? <AdminPending /> : <><div className="relative mt-3">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom, téléphone, quartier, entreprise…" className="h-11 rounded-xl pl-9" />
       </div>

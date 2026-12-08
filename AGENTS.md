@@ -27,3 +27,4 @@
 - Pending-gisement supervision uses a read-only admin RPC with no household identity or notes; local delay/filter calculations and allowlisted WhatsApp summaries never assign declarations, and stale/offline data disables coordination.
 - Account access decisions use online-only audited SQL RPCs; a PostgREST pre-request guard blocks existing JWTs, auth bans block login, and anonymization retains business rows to preserve collection history. Activate the external SQL before enabling controls; Storage/Realtime need separate access checks if introduced.
 - Audience uses built-in visitor events and a success-only account-created event with no personal data; never expose analytics query credentials in the administrator UI.
+- Registration supervision reads bounded UTC aggregates from an admin-checked SQL RPC over auth accounts, counting each account once with its current business role; registrations must never be presented as visits or conversion rates.
