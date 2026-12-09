@@ -68,19 +68,19 @@ function Landing() {
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
       <header className="sticky top-0 z-30 border-b border-border bg-card/95 pt-[env(safe-area-inset-top)] backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-8">
-          <Link to="/" className="flex h-12 items-center gap-2.5" aria-label="RecycHub Togo — accueil">
+          <Link to="/" className="flex h-12 items-center gap-2.5" aria-label="RecycHub — accueil">
             <img src={logo.url} alt="" width={40} height={40} className="h-9 w-9" />
-            <span className="hidden font-display text-base font-bold tracking-tight sm:inline">RecycHub <span className="font-medium text-muted-foreground">Togo</span></span>
+            <span className="hidden font-display text-base font-bold tracking-tight sm:inline">RecycHub</span>
           </Link>
           <nav aria-label="Sections" className="hidden items-center gap-7 text-sm font-medium text-muted-foreground md:flex">
+            <a href="#matieres" className="hover:text-foreground">Matières</a>
             <a href="#plateforme" className="hover:text-foreground">La plateforme</a>
             <a href="#simulateur" className="hover:text-foreground">Simulateur</a>
             <a href="#fonctionnement" className="hover:text-foreground">Fonctionnement</a>
-            <a href="#matieres" className="hover:text-foreground">Matières</a>
             <a href="#faq" className="hover:text-foreground">FAQ</a>
           </nav>
           <Link to="/auth" className="inline-flex h-11 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
-            <CircleUserRound className="h-4 w-4" />Connexion
+            <CircleUserRound className="h-4 w-4" />S'inscrire
           </Link>
         </div>
       </header>
@@ -113,7 +113,35 @@ function Landing() {
           </ul>
         </section>
 
-        {/* 2. Plateforme */}
+        {/* 2. Matières */}
+        <section id="matieres" aria-labelledby="buy-title" className="scroll-mt-20 bg-secondary/40 py-12 sm:py-16">
+          <div className="mx-auto max-w-6xl px-4 sm:px-8">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
+              <div>
+                <p className={kicker}>Matières</p>
+                <h2 id="buy-title" className={h2}>Matières recherchées par les collecteurs</h2>
+              </div>
+              <div className="flex shrink-0 sm:hidden">
+                <Button variant="ghost" size="icon" className="h-12 w-12" aria-label="Matières précédentes" disabled={!canScrollBack} onClick={() => scrollMaterials(-1)}><ChevronLeft /></Button>
+                <Button variant="ghost" size="icon" className="h-12 w-12" aria-label="Matières suivantes" disabled={!canScrollForward} onClick={() => scrollMaterials(1)}><ChevronRight /></Button>
+              </div>
+            </div>
+            <ul ref={materialsRef} tabIndex={0} aria-label="Matières recherchées" className="-mx-4 mt-6 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:mx-0 sm:grid sm:grid-cols-4 sm:px-0">
+              {materials.map((m) => (
+                <li key={m.t} className="w-[clamp(10.5rem,44vw,13rem)] shrink-0 snap-start overflow-hidden rounded-lg border border-border bg-card sm:w-auto">
+                  <img src={m.img} alt={m.t} loading="lazy" width={480} height={480} className="aspect-[4/3] w-full object-cover" />
+                  <div className="flex items-center gap-3 p-3.5">
+                    <m.icon className="h-5 w-5 shrink-0 text-primary" />
+                    <span className="min-w-0"><span className="block text-sm font-bold">{m.t}</span><span className="block text-xs text-muted-foreground">{m.d}</span></span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <p className="mx-auto mt-6 max-w-2xl text-pretty text-center text-xs text-muted-foreground sm:text-sm">Le prix au kilo est fixé par chaque entreprise de collecte et affiché dans l'application avant le passage. Gardez vos matières propres et au sec.</p>
+          </div>
+        </section>
+
+        {/* 3. Plateforme */}
         <section id="plateforme" aria-labelledby="pf-title" className="scroll-mt-20 bg-secondary/40 py-12 sm:py-16">
           <div className="mx-auto max-w-6xl px-4 sm:px-8">
             <div className="mx-auto max-w-2xl text-center">
@@ -133,7 +161,7 @@ function Landing() {
           </div>
         </section>
 
-        {/* 3. Simulateur */}
+        {/* 4. Simulateur */}
         <section id="simulateur" aria-labelledby="sim-title" className="scroll-mt-20 py-12 sm:py-16">
           <div className="mx-auto grid max-w-6xl gap-6 px-4 sm:px-8 md:grid-cols-[0.85fr_1.15fr] md:items-center md:gap-12">
             <div className="text-center md:text-left">
@@ -145,7 +173,7 @@ function Landing() {
           </div>
         </section>
 
-        {/* 4. Vente / Don */}
+        {/* 5. Vente / Don */}
         <section aria-labelledby="intent-title" className="border-y border-border bg-secondary/40 py-12 sm:py-16">
           <div className="mx-auto max-w-6xl px-4 sm:px-8">
             <div className="mx-auto max-w-2xl text-center">
@@ -173,7 +201,7 @@ function Landing() {
           </div>
         </section>
 
-        {/* 5. Fonctionnement */}
+        {/* 6. Fonctionnement */}
         <section id="fonctionnement" aria-labelledby="how-title" className="scroll-mt-20 py-12 sm:py-16">
           <div className="mx-auto max-w-6xl px-4 sm:px-8">
             <div className="mx-auto max-w-2xl text-center">
@@ -192,34 +220,6 @@ function Landing() {
                 </li>
               ))}
             </ol>
-          </div>
-        </section>
-
-        {/* 6. Matières */}
-        <section id="matieres" aria-labelledby="buy-title" className="scroll-mt-20 border-t border-border bg-secondary/40 py-12 sm:py-16">
-          <div className="mx-auto max-w-6xl px-4 sm:px-8">
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
-              <div>
-                <p className={kicker}>Matières</p>
-                <h2 id="buy-title" className={h2}>Matières recherchées par les collecteurs</h2>
-              </div>
-              <div className="flex shrink-0 sm:hidden">
-                <Button variant="ghost" size="icon" className="h-12 w-12" aria-label="Matières précédentes" disabled={!canScrollBack} onClick={() => scrollMaterials(-1)}><ChevronLeft /></Button>
-                <Button variant="ghost" size="icon" className="h-12 w-12" aria-label="Matières suivantes" disabled={!canScrollForward} onClick={() => scrollMaterials(1)}><ChevronRight /></Button>
-              </div>
-            </div>
-            <ul ref={materialsRef} tabIndex={0} aria-label="Matières recherchées" className="-mx-4 mt-6 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:mx-0 sm:grid sm:grid-cols-4 sm:px-0">
-              {materials.map((m) => (
-                <li key={m.t} className="w-[clamp(10.5rem,44vw,13rem)] shrink-0 snap-start overflow-hidden rounded-lg border border-border bg-card sm:w-auto">
-                  <img src={m.img} alt={m.t} loading="lazy" width={480} height={480} className="aspect-[4/3] w-full object-cover" />
-                  <div className="flex items-center gap-3 p-3.5">
-                    <m.icon className="h-5 w-5 shrink-0 text-primary" />
-                    <span className="min-w-0"><span className="block text-sm font-bold">{m.t}</span><span className="block text-xs text-muted-foreground">{m.d}</span></span>
-                  </div>
-                </li>
-              ))}
-            </ul>
-            <p className="mx-auto mt-6 max-w-2xl text-pretty text-center text-xs text-muted-foreground sm:text-sm">Le prix au kilo est fixé par chaque entreprise de collecte et affiché dans l'application avant le passage. Gardez vos matières propres et au sec.</p>
           </div>
         </section>
 
@@ -264,8 +264,8 @@ function Landing() {
           <nav aria-label="Sections du site">
             <p className="text-xs font-bold uppercase tracking-[0.14em] opacity-60">Plateforme</p>
             <ul className="mt-3 grid gap-2 text-sm">
-              <li><a href="#fonctionnement" className="hover:text-amber">Fonctionnement</a></li>
               <li><a href="#matieres" className="hover:text-amber">Matières</a></li>
+              <li><a href="#fonctionnement" className="hover:text-amber">Fonctionnement</a></li>
               <li><a href="#faq" className="hover:text-amber">FAQ</a></li>
             </ul>
           </nav>
