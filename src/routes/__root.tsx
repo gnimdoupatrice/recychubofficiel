@@ -19,6 +19,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { supabase } from "@/integrations/supabase/client";
 import { Toaster } from "@/components/ui/sonner";
 import { registerServiceWorker } from "@/lib/register-sw";
+import { AnalyticsConsent } from "@/components/AnalyticsConsent";
 
 function NotFoundComponent() {
   return (
@@ -127,6 +128,7 @@ function RootComponent() {
       <div className="sticky top-0 z-30"><NetworkStatus /></div>
       <Outlet />
       <InstallPrompt />
+      <AnalyticsConsent />
       <Toaster position="top-center" />
     </PersistQueryClientProvider>
   );
