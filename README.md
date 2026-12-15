@@ -7,9 +7,8 @@ Quand on parle ici de matières recyclables, ce n'est pas seulement le plastique
 La solution doit être mobile first. Dès les premiers trucs, on va installer le système de PWA pour qu'on puisse installer l'application web.
 Direction visuelle choisie : Éco moderne (vert forêt et blanc, coins arrondis, ambiance confiance et propreté).
 
-This project was built with [Lovable](https://lovable.dev).
 
-## Build with Lovable
+
 
 Continue developing this project in the [Lovable editor](https://lovable.dev/projects/c019a5d7-bdbd-45a2-a37b-f51e3a0db699).
 
