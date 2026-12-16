@@ -1,4 +1,7 @@
 # Roadmap
+- [ ] Photo obligatoire privée et choix facultatif d’une entreprise : formulaire, envoi différé, confidentialité SQL et affichage collecteur.
+- [ ] Accueil WhatsApp pédagogique par rôle depuis les comptes administrateur, avec relecture avant envoi.
+- [ ] Recette des ajouts et activation du SQL/stockage sur la base externe existante.
 - [ ] Supervision des gisements en attente par quartier et coordination avec les collecteurs ; code présent, 69 tests existants réussis ; activation du SQL externe et essai connecté attendus.
 - [ ] Suspension/réactivation et anonymisation sécurisée des comptes ; interface et SQL ajoutés ; activation du SQL externe et essai connecté nécessaires. Les données déjà mises en cache sur un téléphone hors connexion ne peuvent pas être effacées à distance.
 - [ ] Audience : GA4 connecté, mesure après consentement sur site publié, retrait du consentement et onglet Audience Looker Studio préparés. Affichage réel bloqué par le lien d’intégration du rapport privé à fournir ; validation connectée et vérification GA4 en production restent nécessaires. Inscriptions : agrégats ajoutés, activation de db/admin-registration-overview.sql attendue. Aucun stockage maison des visites ; ne pas confondre comptes, visites et personnes uniques.

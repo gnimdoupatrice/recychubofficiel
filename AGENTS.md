@@ -29,3 +29,7 @@
 - Audience uses consent-gated production-only GA4 through the public connector measurement ID, with no manual page views or personal-data events; Google enhanced history measurement handles navigation to avoid duplicate counts.
 - Admin audience embeds only allowlisted Looker Studio report URLs from VITE_LOOKER_STUDIO_EMBED_URL; keep Google report sharing restricted because the app route guard does not protect a public Google report.
 - Registration supervision reads bounded UTC aggregates from an admin-checked SQL RPC over auth accounts, counting each account once with its current business role; registrations must never be presented as visits or conversion rates.
+
+- New declarations use private Storage photos and an idempotent RPC; binary offline photos live in IndexedDB, never localStorage, to avoid outbox quota exhaustion.
+- Targeted declarations are isolated in both legacy and new read RPCs, restrictive RLS and an assignment trigger; never fall back to the legacy unfiltered feed.
+- WhatsApp welcomes are role-specific editable drafts with explicit manual send; opening a link never means a message was sent.

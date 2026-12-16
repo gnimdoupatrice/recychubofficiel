@@ -1,3 +1,4 @@
+import { DeclarationPhoto } from "@/components/DeclarationPhoto";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { isDonation, payout, stripIntent } from "@/lib/declaration-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -168,6 +169,7 @@ function Stop({ index, d, material, defaultPrice, editable, incidentAllowed, onD
         </div>
         <StatusBadge status={d.status} />
       </div>
+      <DeclarationPhoto id={d.id} />
       {d.status === "collected" && (
         <p className="mt-3 text-sm font-semibold text-primary">{don ? `${Number(d.collected_kg)} kg collectés · Don solidaire` : <>{Number(d.collected_kg)} kg × {formatFcfa(Number(d.price_per_kg))} = {formatFcfa(Number(d.collected_kg) * Number(d.price_per_kg))}</>}</p>
       )}

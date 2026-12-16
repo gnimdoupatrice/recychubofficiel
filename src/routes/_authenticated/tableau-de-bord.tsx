@@ -1,3 +1,5 @@
+import { declarationRpc } from "@/lib/declaration-api";
+import { DeclarationPhoto } from "@/components/DeclarationPhoto";
 import { createFileRoute, Link, Navigate } from "@tanstack/react-router";
 import { isDonation, payout } from "@/lib/declaration-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -113,6 +115,7 @@ function HouseholdHome({ name }: { name: string }) {
                 </p>
               )}
               {d.status === "cancelled" && <p className="mt-3 text-sm text-muted-foreground">{d.cancelled_by === "company" ? "Non collecté" : "Annulé"} · {reasonLabel(d.cancellation_reason ?? null)}{d.cancellation_detail ? ` — ${d.cancellation_detail}` : ""}{d.cancelled_at ? ` · ${formatDate(d.cancelled_at)}` : ""}</p>}
+              <DeclarationPhoto id={d.id} />
               {(d.status === "pending" || d.status === "scheduled") && (cancellationAllowed(d.status, d.tours?.tour_date ?? null) ?
                 <div className="mt-3"><Button variant="ghost" disabled={!online} className="min-h-11 text-destructive" onClick={() => setCancelId(d.id)}>Annuler</Button>{!online && <p className="text-xs text-muted-foreground">Annulation disponible au retour du réseau.</p>}</div>
                 : <CollectorContact declarationId={d.id} />)}
@@ -135,12 +138,10 @@ function CompanyHome() {
   const [newTour, setNewTour] = useState(false);
   const [assignOpen, setAssignOpen] = useState(false);
 
-  const { data: open = [] } = useQuery({
+  const { data: open = [], error: openError } = useQuery({
     queryKey: ["open-declarations"],
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("open_declarations");
-      if (error) throw error;
-      return data ?? [];
+      return declarationRpc("open_declarations_v2", {});
     },
   });
   const { data: tours = [] } = useQuery({
@@ -209,7 +210,8 @@ function CompanyHome() {
 
       <h2 className="mt-8 text-lg font-bold">Déchets disponibles</h2>
       <p className="text-sm text-muted-foreground">Sélectionnez des ménages pour les ajouter à une tournée. L'adresse exacte sera visible une fois ajoutés.</p>
-      {groups.length === 0 ? <Empty text="Aucune déclaration en attente pour le moment." /> : groups.map(([zone, items]) => (
+      {openError && <p role="alert" className="mt-3 text-sm text-destructive">{openError.message}</p>}
+      {!openError && groups.length === 0 ? <Empty text="Aucune déclaration en attente pour le moment." /> : groups.map(([zone, items]) => (
         <section key={zone} className="mt-4">
           <div className="flex items-center justify-between">
             <p className="flex items-center gap-1.5 text-sm font-bold"><MapPin className="h-4 w-4 text-primary" />{zone}</p>
@@ -225,6 +227,8 @@ function CompanyHome() {
                     <span className="flex min-w-0 items-center gap-2"><MaterialIcon hint={`${d.material_id} ${matName(d.material_id)}`} className="h-4 w-4 shrink-0 text-primary" /><span className="truncate text-sm font-medium">{matName(d.material_id)}</span></span>
                     <span className="text-sm font-bold">{Number(d.estimated_kg)} kg</span>
                   </button>
+                  {d.targeted && <p className="mt-1 text-xs font-semibold text-primary">Réservé à votre entreprise</p>}
+                  <DeclarationPhoto id={d.id} />
                 </li>
               );
             })}

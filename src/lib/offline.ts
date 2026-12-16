@@ -1,9 +1,12 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { readPhoto, storePhoto, removePhoto } from "./declaration-photo";
+import { sendPhotoDeclaration, type PhotoDeclaration } from "./declaration-api";
 import { supabase } from "@/integrations/supabase/client";
 
 /** Offline outbox: actions recorded on the phone, sent to the server when the network returns. */
 export type OutboxItem =
   | { id: string; kind: "complete_stop"; args: { _id: string; _kg: number; _price: number }; at: number }
+  | { id: string; kind: "photo_declaration"; args: PhotoDeclaration; at: number }
   | { id: string; kind: "declaration"; args: Record<string, unknown>; at: number };
 
 const KEY = "recychub-outbox";
@@ -27,6 +30,11 @@ export function enqueue(item: Omit<OutboxItem, "id" | "at">) {
   write([...read(), { ...item, id: crypto.randomUUID(), at: Date.now() } as OutboxItem]);
 }
 
+export async function enqueuePhotoDeclaration(row: PhotoDeclaration, photo: Blob) {
+  await storePhoto(row.id, photo);
+  if (!read().some((item) => item.kind === "photo_declaration" && item.args.id === row.id)) enqueue({ kind: "photo_declaration", args: row });
+}
+
 export function useOutbox() {
   return useSyncExternalStore(
     (cb) => { listeners.add(cb); return () => listeners.delete(cb); },
@@ -42,6 +50,16 @@ export async function flushOutbox(): Promise<number> {
   let sent = 0;
   try {
     for (const item of read()) {
+      if (item.kind === "photo_declaration") {
+        try {
+          const photo = await readPhoto(item.args.id);
+          if (!photo) break; // Keep the action: never claim an upload without its photo.
+          await sendPhotoDeclaration(item.args, photo);
+          write(read().filter((i) => i.id !== item.id)); sent++;
+          await removePhoto(item.args.id);
+        } catch { break; } // Retain failures, including activation and wrong-account errors.
+        continue;
+      }
       const { error } = item.kind === "complete_stop"
         ? await supabase.rpc("complete_stop", item.args)
         : await supabase.from("declarations").insert(item.args as never);

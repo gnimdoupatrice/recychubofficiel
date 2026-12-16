@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { ReasonDialog } from "@/components/ReasonDialog";
 import { cancellationRpc } from "@/lib/cancellation-api";
 import { cancellationRate, reasonLabel } from "@/lib/cancellation";
+import { WelcomeWhatsApp } from "@/components/WelcomeWhatsApp";
 import { AccountRoleDialog } from "@/components/AccountRoleDialog";
 import { Button } from "@/components/ui/button";
 import { AdminPending } from "@/components/AdminPending";
@@ -197,6 +198,7 @@ function Supervision() {
                 <span className="h-fit rounded-full bg-secondary px-2 py-0.5 text-[11px] font-semibold text-secondary-foreground">{u.role.includes("admin") ? "Admin" : u.role.includes("company") ? "Entreprise" : "Ménage"}</span>
               </div>
               <Actions phone={accountStatus(u.id) === "anonymized" ? null : u.phone}>
+                {accountStatus(u.id) !== "anonymized" && accountStatus(u.id) !== "suspended" && !u.role.includes("admin") && <WelcomeWhatsApp account={u} />}
                 <Button variant="outline" size="sm" className="min-h-11" disabled={accountStatus(u.id) === "anonymized" || accountStatus(u.id) === "suspended"} onClick={() => setRoleAccount(u)}><ShieldCheck />Gérer le rôle</Button>
                 <Button variant="outline" size="sm" className="min-h-11" disabled={!accountStatus(u.id) || accountStates.isFetching || Boolean(accountStates.error)} onClick={() => { const current = accountStatus(u.id); if (current) setAccessAccount({ ...u, status: current }); }}><ShieldAlert />Gérer l’accès</Button>
               </Actions>
