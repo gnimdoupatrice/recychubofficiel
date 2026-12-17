@@ -124,7 +124,7 @@ function RootComponent() {
   }, [router, queryClient]);
 
   return (
-    <PersistQueryClientProvider client={queryClient} persistOptions={{ persister, maxAge: 1000 * 60 * 60 * 24 * 7, buster: "v1" }}>
+    <PersistQueryClientProvider client={queryClient} persistOptions={{ persister, maxAge: 1000 * 60 * 60 * 24 * 7, buster: "v1", dehydrateOptions: { shouldDehydrateQuery: (query) => query.state.status === 'success' && query.meta?.['private'] !== true } }}>
       <div className="sticky top-0 z-30"><NetworkStatus /></div>
       <Outlet />
       <InstallPrompt />

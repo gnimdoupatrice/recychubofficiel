@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { photoDimensions, validatePhoto, PHOTO_LIMIT } from '@/lib/declaration-photo';
-import { welcomeLink, welcomeMessage } from '@/lib/welcome-whatsapp';
+import { welcomeLink, welcomeWebLink, welcomeMessage } from '@/lib/welcome-whatsapp';
 describe('photo obligatoire et légère', () => {
   it('réduit le grand côté à 1200 sans agrandir', () => {
     expect(photoDimensions(4000,3000)).toEqual({ width: 1200, height: 900 });
@@ -17,7 +17,8 @@ describe('photo obligatoire et légère', () => {
 describe('accueil WhatsApp manuel', () => {
   it('normalise un numéro local et encode le texte sans envoi', () => {
     const link = welcomeLink('90 12 34 56','Bonjour !');
-    expect(link).toBe('https://wa.me/22890123456?text=Bonjour%20!');
+    expect(link).toBe('whatsapp://send?phone=22890123456&text=Bonjour%20!');
+    expect(welcomeWebLink('90 12 34 56', 'Bonjour !')).toBe('https://wa.me/22890123456?text=Bonjour%20!');
     expect(welcomeLink('anonymized-123','Bonjour')).toBeNull();
   });
   it('explique le parcours de chaque rôle sans promettre un paiement fixe', () => {

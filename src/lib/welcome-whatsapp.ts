@@ -9,5 +9,9 @@ export function welcomeMessage(account: WelcomeAccount, appUrl: string) {
 }
 export function welcomeLink(phone: string, message: string) {
   const number = normalizePhone(phone);
-  return /^228\d{8}$/.test(number) && message.trim() ? `https://wa.me/${number}?text=${encodeURIComponent(message)}` : null;
+  return /^228\d{8}$/.test(number) && message.trim() ? `whatsapp://send?phone=${number}&text=${encodeURIComponent(message)}` : null;
+}
+export function welcomeWebLink(phone: string, message: string) {
+  const number = normalizePhone(phone);
+  return welcomeLink(phone, message) ? `https://wa.me/${number}?text=${encodeURIComponent(message)}` : null;
 }

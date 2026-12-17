@@ -1,4 +1,7 @@
 # Roadmap
+- [ ] Messagerie privée admin → utilisateur : envoi, réception et statut lu, activation SQL externe attendue.
+- [ ] Suppression définitive sans historique : confirmation, protections, suppression Auth côté serveur et SQL externe.
+- [ ] Accueil WhatsApp : ouverture directe de l’application avec alternative web explicite.
 - [ ] Photo obligatoire privée et choix facultatif d’une entreprise : formulaire, envoi différé, confidentialité SQL et affichage collecteur.
 - [ ] Accueil WhatsApp pédagogique par rôle depuis les comptes administrateur, avec relecture avant envoi.
 - [ ] Recette des ajouts et activation du SQL/stockage sur la base externe existante.

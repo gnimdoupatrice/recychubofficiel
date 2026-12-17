@@ -19,6 +19,8 @@ import { AdminPending } from "@/components/AdminPending";
 import { AdminRegistrations } from "@/components/AdminRegistrations";
 import { AdminAudience } from "@/components/AdminAudience";
 import { AccountStatusDialog } from "@/components/AccountStatusDialog";
+import { SiteMessages } from '@/components/SiteMessages';
+import { DeleteAccountDialog } from '@/components/DeleteAccountDialog';
 import { getAccountStatuses, statusLabels, type AccountStatus } from "@/lib/admin-account-status";
 
 export const Route = createFileRoute("/_authenticated/admin")({
@@ -68,6 +70,7 @@ function Supervision() {
   const qc = useQueryClient();
   const { data: me } = useMe();
   const [roleAccount, setRoleAccount] = useState<U | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<U | null>(null);
   const [accessAccount, setAccessAccount] = useState<(U & { status: AccountStatus }) | null>(null);
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("decl");
   const [q, setQ] = useState("");
@@ -199,6 +202,8 @@ function Supervision() {
               </div>
               <Actions phone={accountStatus(u.id) === "anonymized" ? null : u.phone}>
                 {accountStatus(u.id) !== "anonymized" && accountStatus(u.id) !== "suspended" && !u.role.includes("admin") && <WelcomeWhatsApp account={u} />}
+                {accountStatus(u.id) === 'active' && <SiteMessages recipient={u} />}
+                <Button variant="outline" size="sm" className="min-h-11 text-destructive" disabled={u.id === me?.id || u.role.includes('admin')} onClick={() => setDeleteTarget(u)}>Supprimer le compte</Button>
                 <Button variant="outline" size="sm" className="min-h-11" disabled={accountStatus(u.id) === "anonymized" || accountStatus(u.id) === "suspended"} onClick={() => setRoleAccount(u)}><ShieldCheck />Gérer le rôle</Button>
                 <Button variant="outline" size="sm" className="min-h-11" disabled={!accountStatus(u.id) || accountStates.isFetching || Boolean(accountStates.error)} onClick={() => { const current = accountStatus(u.id); if (current) setAccessAccount({ ...u, status: current }); }}><ShieldAlert />Gérer l’accès</Button>
               </Actions>
@@ -213,6 +218,7 @@ function Supervision() {
       {cancelId && <ReasonDialog key={cancelId} open onClose={() => setCancelId(null)} busy={cancel.isPending} warning="L’annulation sera enregistrée au nom de l’administrateur et signalée dans la tournée." onConfirm={(code, detail) => cancel.mutate({ id: cancelId, code, detail })} />}
       {roleAccount && <AccountRoleDialog key={roleAccount.id} account={roleAccount} selfId={me?.id} onClose={() => setRoleAccount(null)} />}
       {accessAccount && <AccountStatusDialog key={accessAccount.id} account={accessAccount} selfId={me?.id} onClose={() => setAccessAccount(null)} />}
+      {deleteTarget && <DeleteAccountDialog key={deleteTarget.id} account={deleteTarget} onClose={() => setDeleteTarget(null)} />}
     </AppShell>
   );
 }

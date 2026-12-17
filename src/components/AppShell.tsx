@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useMe } from "@/lib/auth";
 import { useOnline } from "@/lib/offline";
 import { Button } from "@/components/ui/button";
+import { SiteMessages } from '@/components/SiteMessages';
 const logo = { url: "/recychub-logo.png" };
 
 export function AppShell({ title, children, action, compact = false }: { title: string; children: ReactNode; action?: ReactNode; compact?: boolean }) {
@@ -45,6 +46,7 @@ export function AppShell({ title, children, action, compact = false }: { title: 
           </div>
           <div className="flex items-center gap-1">
             {action}
+            {me && me.role !== 'admin' && <SiteMessages />}
             <Button variant="ghost" size="icon" onClick={signOut} aria-label="Se déconnecter" className="h-12 w-12 rounded-full text-muted-foreground hover:bg-muted">
               <LogOut className="h-5 w-5" />
             </Button>

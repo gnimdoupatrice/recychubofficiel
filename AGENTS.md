@@ -33,3 +33,4 @@
 - New declarations use private Storage photos and an idempotent RPC; binary offline photos live in IndexedDB, never localStorage, to avoid outbox quota exhaustion.
 - Targeted declarations are isolated in both legacy and new read RPCs, restrictive RLS and an assignment trigger; never fall back to the legacy unfiltered feed.
 - WhatsApp welcomes are role-specific editable drafts with explicit manual send; opening a link never means a message was sent.
+- Internal admin messages use active-account RPC checks and recipient-only read receipts; exclude private queries from persisted offline cache. Hard deletion uses the server Auth Admin API only after an audited no-history quarantine, with an Auth lifecycle trigger checking dependencies atomically; keep historical accounts anonymized instead.
