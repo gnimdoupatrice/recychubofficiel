@@ -99,7 +99,7 @@ function HouseholdHome({ name }: { name: string }) {
               <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
                 <div className="min-w-0">
                   <p className="truncate font-semibold">{matName(d.material_id)}</p>
-                  <p className="text-sm text-muted-foreground">≈ {Number(d.estimated_kg)} kg · {d.quartier}</p>
+                  <p className="text-sm text-muted-foreground">Estimation : {Number(d.estimated_kg)} kg · {d.quartier}</p>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1"><StatusBadge status={d.status} />{isDonation(d.note) && <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-semibold text-primary">🎁 Don</span>}</div>
               </div>

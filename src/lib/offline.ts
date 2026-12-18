@@ -1,10 +1,12 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { readPhoto, storePhoto, removePhoto } from "./declaration-photo";
 import { sendPhotoDeclaration, type PhotoDeclaration } from "./declaration-api";
+import { correctWeight, type WeightCorrection } from "./weighing";
 import { supabase } from "@/integrations/supabase/client";
 
 /** Offline outbox: actions recorded on the phone, sent to the server when the network returns. */
 export type OutboxItem =
+  | { id: string; kind: "correct_weight"; args: WeightCorrection; at: number }
   | { id: string; kind: "complete_stop"; args: { _id: string; _kg: number; _price: number }; at: number }
   | { id: string; kind: "photo_declaration"; args: PhotoDeclaration; at: number }
   | { id: string; kind: "declaration"; args: Record<string, unknown>; at: number };
@@ -26,7 +28,8 @@ function write(items: OutboxItem[]) {
 }
 const EMPTY: OutboxItem[] = [];
 
-export function enqueue(item: Omit<OutboxItem, "id" | "at">) {
+type PendingItem = OutboxItem extends infer T ? T extends OutboxItem ? Omit<T, "id" | "at"> : never : never;
+export function enqueue(item: PendingItem) {
   write([...read(), { ...item, id: crypto.randomUUID(), at: Date.now() } as OutboxItem]);
 }
 
@@ -60,10 +63,15 @@ export async function flushOutbox(): Promise<number> {
         } catch { break; } // Retain failures, including activation and wrong-account errors.
         continue;
       }
+      if (item.kind === "correct_weight") {
+        try { await correctWeight(item.args); } catch { break; }
+        write(read().filter((i) => i.id !== item.id)); sent++;
+        continue;
+      }
       const { error } = item.kind === "complete_stop"
         ? await supabase.rpc("complete_stop", item.args)
         : await supabase.from("declarations").insert(item.args as never);
-      if (error && /fetch|network/i.test(error.message)) break; // still offline
+      if (error) break; // Keep rejected writes; never report a failed weighing as sent.
       write(read().filter((i) => i.id !== item.id));
       sent++;
     }

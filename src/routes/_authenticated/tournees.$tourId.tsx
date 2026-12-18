@@ -9,11 +9,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { formatDate, formatFcfa } from "@/lib/auth";
 import { AppShell, StatusBadge } from "@/components/AppShell";
 import { Input } from "@/components/ui/input";
-import { enqueue, isNetworkError, useOutbox } from "@/lib/offline";
+import { enqueue, isNetworkError, useOutbox, type OutboxItem } from "@/lib/offline";
 import { Button } from "@/components/ui/button";
 import { ReasonDialog } from "@/components/ReasonDialog";
 import { cancellationRpc } from "@/lib/cancellation-api";
 import { reasonLabel } from "@/lib/cancellation";
+import { correctWeight, validCorrection, validWeighing } from "@/lib/weighing";
 
 export const Route = createFileRoute("/_authenticated/tournees/$tourId")({
   head: () => ({
@@ -33,6 +34,7 @@ function TourDetail() {
   const { tourId } = Route.useParams();
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const outbox = useOutbox();
   const { data: mats = [] } = useQuery({
     queryKey: ["materials"],
     queryFn: async () => (await supabase.from("materials").select("*").order("sort")).data ?? [],
@@ -59,12 +61,17 @@ function TourDetail() {
     qc.invalidateQueries({ queryKey: ["tour", tourId] });
     qc.invalidateQueries({ queryKey: ["my-tours"] });
     qc.invalidateQueries({ queryKey: ["open-declarations"] });
+    qc.invalidateQueries({ queryKey: ["my-declarations"] });
+    qc.invalidateQueries({ queryKey: ["admin"] });
   };
+  const pendingWeighings = outbox.some(item => (item.kind === "correct_weight" || item.kind === "complete_stop") && tour?.declarations.some(d => d.id === item.args._id));
   const setStatus = useMutation({
     mutationFn: async (status: "done" | "cancelled") => {
+      if (pendingWeighings) throw new Error("Synchronisez les pesées en attente avant de clôturer la tournée.");
       const { error } = await supabase.from("tours").update({ status }).eq("id", tourId);
       if (error) throw error;
     },
+    onError: (error: Error) => toast.error(error.message),
     onSuccess: (_, s) => { toast.success(s === "done" ? "Tournée terminée" : "Tournée annulée"); refresh(); navigate({ to: "/tableau-de-bord" }); },
   });
   const release = useMutation({
@@ -110,10 +117,11 @@ function TourDetail() {
         </li>)}</ul>
       </section>}
 
+      {pendingWeighings && <p role="status" className="mt-4 text-sm text-muted-foreground">Synchronisez les pesées en attente avant de terminer la tournée.</p>}
       {tour.status === "planned" && (
         <div className="mt-6 grid grid-cols-2 gap-3">
           <button onClick={() => confirm("Annuler la tournée ? Les ménages non collectés redeviendront disponibles.") && setStatus.mutate("cancelled")} className="h-12 rounded-full border border-border font-semibold text-destructive">Annuler</button>
-          <button onClick={() => setStatus.mutate("done")} className="h-12 rounded-full bg-primary font-semibold text-primary-foreground">Terminer</button>
+          <button disabled={pendingWeighings || setStatus.isPending} onClick={() => setStatus.mutate("done")} className="h-12 rounded-full bg-primary font-semibold text-primary-foreground disabled:opacity-50">Terminer</button>
         </div>
       )}
     </AppShell>
@@ -127,13 +135,27 @@ function Stop({ index, d, material, defaultPrice, editable, incidentAllowed, onD
 }) {
   const [open, setOpen] = useState(false);
   const [incidentOpen, setIncidentOpen] = useState(false);
-  const pending = useOutbox().some((o) => o.kind === "complete_stop" && o.args._id === d.id);
+  const queuedWeight = useOutbox().find((o): o is Extract<OutboxItem, { kind: "complete_stop" | "correct_weight" }> => (o.kind === "complete_stop" || o.kind === "correct_weight") && o.args._id === d.id);
+  const pending = Boolean(queuedWeight);
+  const [reason, setReason] = useState("");
+  const [baseline, setBaseline] = useState({ kg: Number(d.collected_kg), price: Number(d.price_per_kg) });
+  const correcting = d.status === "collected";
   const [kg, setKg] = useState(String(d.estimated_kg));
   const [price, setPrice] = useState(isDonation(d.note) ? "0" : defaultPrice != null ? String(defaultPrice) : "");
   const don = isDonation(d.note);
   const done = useMutation({
     mutationFn: async () => {
+      if (!validWeighing(kg, don ? "0" : price) || (correcting && !validCorrection(kg, don ? "0" : price, reason))) throw new Error("Vérifiez le poids, le prix et le motif.");
       const args = { _id: d.id, _kg: Number(kg), _price: don ? 0 : Number(price) };
+      if (correcting) {
+        const correction = { ...args, _request: crypto.randomUUID(), _old_kg: baseline.kg, _old_price: baseline.price, _reason: reason.trim() };
+        if (!navigator.onLine) { enqueue({ kind: "correct_weight", args: correction }); return "queued"; }
+        try { await correctWeight(correction); } catch (error) {
+          if (isNetworkError(error)) { enqueue({ kind: "correct_weight", args: correction }); return "queued"; }
+          throw error;
+        }
+        return "sent";
+      }
       if (!navigator.onLine) { enqueue({ kind: "complete_stop", args }); return "queued"; }
       const { error } = await supabase.rpc("complete_stop", args);
       if (error) {
@@ -143,7 +165,7 @@ function Stop({ index, d, material, defaultPrice, editable, incidentAllowed, onD
       return "sent";
     },
     onSuccess: (r) => {
-      toast.success(r === "queued" ? "Pesée gardée sur le téléphone, envoi au retour du réseau" : "Collecte enregistrée");
+      toast.success(r === "queued" ? "Pesée gardée sur le téléphone, envoi au retour du réseau" : correcting ? "Pesée rectifiée" : "Collecte enregistrée");
       setOpen(false); if (r === "sent") onDone();
     },
     onError: (e: Error) => toast.error(e.message),
@@ -163,7 +185,7 @@ function Stop({ index, d, material, defaultPrice, editable, incidentAllowed, onD
         <div className="min-w-0">
           <p className="truncate font-semibold">{material}</p>
           {don && <span className="mt-0.5 inline-block rounded-full bg-secondary px-2 py-0.5 text-[11px] font-semibold text-primary">🎁 Don solidaire · rien à payer</span>}
-          <p className="text-sm text-muted-foreground">≈ {Number(d.estimated_kg)} kg</p>
+          <p className="text-sm text-muted-foreground">Estimation du ménage : {Number(d.estimated_kg)} kg</p>
           <p className="mt-1 flex items-start gap-1 text-sm"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" /><a className="underline decoration-dotted" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${d.address} ${d.quartier} ${d.city} Togo`)}`} target="_blank" rel="noreferrer">{d.quartier}, {d.city}{d.address ? ` — ${d.address}` : ""}</a></p>
           {stripIntent(d.note) && <p className="mt-1 text-xs text-muted-foreground">{stripIntent(d.note)}</p>}
         </div>
@@ -173,8 +195,9 @@ function Stop({ index, d, material, defaultPrice, editable, incidentAllowed, onD
       {d.status === "collected" && (
         <p className="mt-3 text-sm font-semibold text-primary">{don ? `${Number(d.collected_kg)} kg collectés · Don solidaire` : <>{Number(d.collected_kg)} kg × {formatFcfa(Number(d.price_per_kg))} = {formatFcfa(Number(d.collected_kg) * Number(d.price_per_kg))}</>}</p>
       )}
+      {editable && correcting && !open && !pending && <Button variant="outline" className="mt-3 min-h-11" onClick={() => { setKg(String(d.collected_kg ?? "")); setPrice(don ? "0" : String(d.price_per_kg ?? "")); setReason(""); setBaseline({ kg: Number(d.collected_kg), price: Number(d.price_per_kg) }); setOpen(true); }}>Rectifier la pesée</Button>}
       {pending && (
-        <p className="mt-3 rounded-xl bg-warning p-2 text-sm font-semibold text-warning-foreground">Pesée enregistrée hors connexion : {don ? `${kg} kg (don)` : `${kg} kg × ${price} F`} — en attente d'envoi</p>
+        <p className="mt-3 rounded-xl bg-warning p-2 text-sm font-semibold text-warning-foreground">Pesée enregistrée hors connexion : {don ? `${queuedWeight?.args._kg} kg (don)` : `${queuedWeight?.args._kg} kg × ${queuedWeight?.args._price} F`} — en attente d'envoi</p>
       )}
       {editable && d.status === "scheduled" && !open && !pending && (
         <div className="mt-3 flex flex-wrap gap-2">
@@ -185,6 +208,7 @@ function Stop({ index, d, material, defaultPrice, editable, incidentAllowed, onD
       )}
       {open && (
         <div className="mt-3 space-y-2 rounded-xl bg-muted p-3">
+          {correcting && <><p className="text-sm font-semibold">Rectifier la pesée</p><p className="text-xs text-muted-foreground">L’estimation du ménage reste inchangée. Cette correction est enregistrée dans l’historique.</p><label className="block text-xs font-semibold">Motif de la correction<Input value={reason} maxLength={300} onChange={e => setReason(e.target.value)} className="mt-1 bg-card" /></label></>}
           {don && <p className="rounded-lg bg-secondary px-3 py-2 text-sm font-semibold text-secondary-foreground">🎁 Don solidaire · 0 FCFA</p>}
           <div className={`grid gap-2 ${don ? "grid-cols-1" : "grid-cols-2"}`}>
             <label className="text-xs font-semibold">Poids réel (kg)<Input type="number" inputMode="decimal" value={kg} onChange={(e) => setKg(e.target.value)} className="mt-1 h-11 rounded-xl bg-card" /></label>
@@ -198,7 +222,7 @@ function Stop({ index, d, material, defaultPrice, editable, incidentAllowed, onD
           </div>
           {Number(kg) > 0 && Number(price) >= 0 && price !== "" && <p className="text-sm font-semibold">{don ? "Don solidaire : rien à payer" : `À payer : ${formatFcfa(Number(kg) * Number(price))}`}</p>}
           <div className="flex gap-2">
-            <button disabled={!(Number(kg) > 0) || price === "" || done.isPending} onClick={() => done.mutate()} className="min-h-12 flex-1 rounded-full bg-primary py-3 text-sm font-semibold text-primary-foreground disabled:opacity-50">Valider</button>
+            <button disabled={!validWeighing(kg, don ? "0" : price) || (correcting && !validCorrection(kg, don ? "0" : price, reason)) || done.isPending} onClick={() => done.mutate()} className="min-h-12 flex-1 rounded-full bg-primary py-3 text-sm font-semibold text-primary-foreground disabled:opacity-50">{done.isPending ? "Enregistrement…" : correcting ? "Enregistrer la correction" : "Valider"}</button>
             <button onClick={() => setOpen(false)} className="rounded-full px-4 text-sm font-semibold text-muted-foreground">Fermer</button>
           </div>
         </div>
