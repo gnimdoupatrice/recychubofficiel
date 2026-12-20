@@ -1,4 +1,6 @@
 # Roadmap
+- [ ] Choix Vente/Don conscient : aucune présélection, explications, récapitulatif et tests.
+- [ ] Suivi de fréquentation autonome sans Google : visites, pages, temps actif et comptes connectés ; SQL fourni pour activation manuelle.
 - [ ] Rectification de pesée : interface, historique, protections, file hors connexion et tests ; activation SQL par le propriétaire.
 - [ ] Audience interne autonome : inscriptions et activité réelles, tests ; activation SQL par le propriétaire.
 - [ ] Messagerie privée admin → utilisateur : envoi, réception et statut lu, activation SQL externe attendue.

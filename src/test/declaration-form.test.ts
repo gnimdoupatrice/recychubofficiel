@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { entrySearch, materialDisplay, validDeclaration } from "@/lib/declaration-form";
+import { entrySearch, hasExplicitIntent, materialDisplay, validDeclaration } from "@/lib/declaration-form";
 
 describe("Declaration rules", () => {
+  it("requires an explicit sale or donation choice", () => {
+    for (const value of [null, undefined, "", "other"]) expect(hasExplicitIntent(value)).toBe(false);
+    expect(hasExplicitIntent("sale")).toBe(true);
+    expect(hasExplicitIntent("donation")).toBe(true);
+  });
   it("opens household sign-in from the homepage", () => {
     expect(entrySearch("household")).toEqual({ mode: "signin", role: "household" });
   });

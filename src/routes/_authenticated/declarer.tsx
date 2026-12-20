@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { LoaderCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useMe } from "@/lib/auth";
-import { encodeNote, type Intent } from "@/lib/declaration-form";
+import { encodeNote, hasExplicitIntent, type Intent } from "@/lib/declaration-form";
 import { enqueuePhotoDeclaration, isNetworkError } from "@/lib/offline";
 import { materialDisplay, validDeclaration } from "@/lib/declaration-form";
 import { AppShell } from "@/components/AppShell";
@@ -66,7 +66,7 @@ function Declare() {
   const [kg, setKg] = useState("");
   const [quartier, setQuartier] = useState("");
   const [address, setAddress] = useState("");
-    const [intent, setIntent] = useState<Intent>("sale");
+  const [intent, setIntent] = useState<Intent | null>(null);
   const cats = [...new Set(mats.map((m) => m.category))];
   const activeCategory = category || cats[0] || "";
   const selected = mats.find((m) => m.id === material);
@@ -80,6 +80,7 @@ function Declare() {
 
   const save = useMutation({
     mutationFn: async () => {
+      if (!hasExplicitIntent(intent)) throw new Error("Choisissez explicitement si vous souhaitez vendre ou donner vos déchets.");
       if (!me || me.role !== "household" || !validDeclaration(material, kg, quartier)) throw new Error("Vérifiez la matière, le poids et le quartier.");
       if (!photo || preparing) throw new Error("Ajoutez une photo de vos déchets.");
       if (target && !companies.data?.some((c) => c.id === target)) throw new Error("Choisissez une entreprise disponible.");
@@ -106,13 +107,18 @@ function Declare() {
   return (
     <AppShell title="Déclarer">
       <form onSubmit={(e) => { e.preventDefault(); save.mutate(); }} className="flex flex-col gap-4">
-        <div role="group" aria-label="Que voulez-vous faire ?" className="grid grid-cols-2 gap-1.5 rounded-full bg-muted p-1">
-          {([["sale", "💰 À vendre", "Payé en cash"], ["donation", "🎁 Don solidaire", "Enlèvement gratuit"]] as const).map(([v, t, sub]) => (
-            <button key={v} type="button" aria-pressed={intent === v} onClick={() => setIntent(v)} className={`flex min-h-11 flex-col items-center justify-center rounded-full px-2 text-sm font-semibold leading-tight transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${intent === v ? "bg-card text-primary shadow-sm" : "text-muted-foreground"}`}>
-              <span>{t}</span><span className="text-[11px] font-normal">{sub}</span>
-            </button>
-          ))}
-        </div>
+        <fieldset className="space-y-3 rounded-2xl border border-border bg-card p-4" disabled={save.isPending}>
+          <legend className="px-1 text-base font-bold">Souhaitez-vous vendre ou donner ?</legend>
+          <p className="text-sm text-muted-foreground">Ce choix détermine si vous recevrez un paiement. Sélectionnez une option pour cette déclaration.</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {([["sale", "Vendre mes déchets", "Je souhaite être payé après la pesée, selon le poids réel et le tarif de l’entreprise."], ["donation", "Donner mes déchets", "La collecte est gratuite. Je ne recevrai aucun paiement : 0 FCFA."]] as const).map(([value, title, description]) => (
+              <label key={value} className={`flex cursor-pointer items-start gap-3 rounded-xl border-2 p-4 transition-colors ${intent === value ? "border-primary bg-secondary text-secondary-foreground" : "border-border"}`}>
+                <input type="radio" name="declaration-intent" value={value} checked={intent === value} onChange={() => setIntent(value)} required className="mt-1 size-5 shrink-0 accent-primary" />
+                <span className="min-w-0"><span className="block text-sm font-bold">{title}</span><span className="mt-1 block text-sm leading-relaxed">{description}</span></span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <section aria-labelledby="material-title">
           <h2 id="material-title" className="mb-1 text-sm font-bold">Matière</h2>
           <div role="tablist" aria-label="Catégories de déchets" className="mb-1.5 grid gap-1 rounded-full bg-muted p-1" style={{ gridTemplateColumns: `repeat(${Math.max(cats.length, 1)}, minmax(0, 1fr))` }}>
@@ -156,7 +162,11 @@ function Declare() {
           {companies.data?.length === 0 && <p className="text-xs text-muted-foreground">Aucune entreprise disponible pour le moment.</p>}
         </section>
         <p className="text-xs text-muted-foreground">Sans réseau, la déclaration et sa photo sont gardées sur ce téléphone pour envoi ultérieur. Ne videz pas les données du navigateur avant l’envoi.</p>
-        <Button type="submit" disabled={!me || !validDeclaration(material, kg, quartier) || !photo || preparing || save.isPending} className="sticky bottom-0 mt-auto h-12 w-full shrink-0 rounded-full text-sm font-semibold">{save.isPending ? <><LoaderCircle className="animate-spin" />Envoi…</> : <>{intent === "donation" ? "🎁 Donner mes déchets (gratuit)" : "💰 Vendre mes déchets"}</>}</Button>
+        <div role="status" className="rounded-xl border border-border bg-secondary/40 p-4 text-sm">
+          <p className="font-bold">{intent === "sale" ? "Votre choix : vente rémunérée" : intent === "donation" ? "Votre choix : don sans paiement" : "Vente ou don : aucun choix effectué"}</p>
+          <p className="mt-1">{intent === "sale" ? "Le montant dépendra du poids réel pesé et du tarif de l’entreprise." : intent === "donation" ? "Vous confirmez donner ces déchets gratuitement. Vous ne recevrez aucun paiement (0 FCFA)." : "Choisissez une option en haut du formulaire avant de confirmer."}</p>
+        </div>
+        <Button type="submit" disabled={!me || !hasExplicitIntent(intent) || !validDeclaration(material, kg, quartier) || !photo || preparing || save.isPending} className="sticky bottom-0 mt-auto h-12 w-full shrink-0 rounded-full text-sm font-semibold">{save.isPending ? <><LoaderCircle className="animate-spin" />Envoi…</> : intent === "donation" ? "Confirmer mon don · 0 FCFA" : intent === "sale" ? "Confirmer ma vente" : "Choisissez vendre ou donner"}</Button>
       </form>
     </AppShell>
   );

@@ -6,6 +6,7 @@ import { getActivityOverview } from '@/lib/admin-activity';
 import { getRegistrationOverview, type RegistrationPeriod } from '@/lib/admin-registrations';
 import { useOnline } from '@/lib/offline';
 import { formatFcfa } from '@/lib/auth';
+import { VisitorAudience } from '@/components/VisitorAudience';
 
 export function AdminAudience() {
   const [days, setDays] = useState<RegistrationPeriod>(30);
@@ -16,10 +17,12 @@ export function AdminAudience() {
   const busy = activity.isFetching || registrations.isFetching;
   return <section id="panel-audience" role="tabpanel" aria-labelledby="tab-audience" className="mt-4 min-w-0">
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
-      <div><h2 className="flex items-center gap-2 text-lg font-semibold"><BarChart3 className="size-5 text-primary" />Audience et activité</h2><p className="mt-1 text-sm text-muted-foreground">Bilan interne · inscriptions et utilisation de la plateforme, pas visites du site.</p></div>
+      <div><h2 className="flex items-center gap-2 text-lg font-semibold"><BarChart3 className="size-5 text-primary" />Audience et activité</h2><p className="mt-1 text-sm text-muted-foreground">Fréquentation du site et bilan des collectes : deux suivis distincts.</p></div>
       <Button variant="outline" size="icon" aria-label="Actualiser le bilan" disabled={!online || busy} onClick={() => { void activity.refetch(); void registrations.refetch(); }}><RefreshCw /></Button>
     </div>
     <div role="group" aria-label="Période du bilan" className="mt-4 flex gap-2">{([7,30,90] as const).map(period => <Button key={period} variant={days===period ? 'default' : 'outline'} aria-pressed={days===period} onClick={() => setDays(period)}>{period} jours</Button>)}</div>
+    <VisitorAudience days={days} online={online} />
+    <h3 className="mt-8 text-lg font-bold">Inscriptions et activité de collecte</h3>
     {!online && <p role="status" className="mt-4 text-sm text-muted-foreground">Hors connexion · le bilan n’est pas actualisé.</p>}
     {(activity.isPending || registrations.isPending) && online && <p role="status" className="mt-4">Chargement du bilan…</p>}
     {[activity.error,registrations.error].map((error,index) => error && <p key={index} role="alert" className="mt-4 text-sm text-destructive">{error.message}</p>)}

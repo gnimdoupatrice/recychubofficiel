@@ -25,6 +25,9 @@ export function entrySearch(role: "household" | "company") {
 }
 
 export type Intent = "sale" | "donation";
+export function hasExplicitIntent(value: unknown): value is Intent {
+  return value === "sale" || value === "donation";
+}
 const DON = "[DON]";
 
 /** Encodes the intent in the note so it survives the offline outbox and needs no schema change. */

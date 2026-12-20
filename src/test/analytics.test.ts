@@ -1,54 +1,44 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { canTrackAnalytics, CONSENT_KEY, lookerEmbedUrl, readAnalyticsConsent, saveAnalyticsConsent, startAnalytics, stopAnalytics } from "@/lib/analytics";
-
-afterEach(() => {
-  document.getElementById("recychub-google-analytics")?.remove();
-  localStorage.clear();
-  delete window.gtag;
-  delete window.dataLayer;
-});
-
-describe("Analytics privacy", () => {
-  it("does not load Google before explicit acceptance", () => {
-    expect(startAnalytics("G-TEST123", null)).toBe(false);
-    expect(startAnalytics("G-TEST123", "declined")).toBe(false);
-    expect(document.getElementById("recychub-google-analytics")).toBeNull();
-    expect(window.dataLayer).toBeUndefined();
+import { afterEach, describe, expect, it } from 'vitest';
+import { ActiveClock, audienceDevice, audiencePath, audienceSource, canTrackAnalytics, CONSENT_KEY, formatAudienceDuration, readAnalyticsConsent, saveAnalyticsConsent } from '@/lib/analytics';
+afterEach(() => localStorage.clear());
+describe('First-party audience privacy and counting', () => {
+  it('requires a fresh consent, ignoring the former Google choice', () => {
+    localStorage.setItem('recychub-analytics-consent', 'accepted');
+    expect(readAnalyticsConsent()).toBeNull();
+    saveAnalyticsConsent('declined');
+    expect(readAnalyticsConsent()).toBe('declined');
+    expect(localStorage.getItem(CONSENT_KEY)).toBe('declined');
+    saveAnalyticsConsent('accepted'); expect(readAnalyticsConsent()).toBe('accepted');
   });
-  it("initializes once after acceptance, without manual page views", () => {
-    expect(startAnalytics("G-TEST123", "accepted")).toBe(true);
-    startAnalytics("G-TEST123", "accepted");
-    expect(document.querySelectorAll("#recychub-google-analytics")).toHaveLength(1);
-    const queue = window.dataLayer?.map((entry) => Array.from(entry as ArrayLike<unknown>)) ?? [];
-    expect(queue.filter((entry) => entry[0] === "config")).toHaveLength(1);
-    expect(queue.some((entry) => entry[1] === "page_view")).toBe(false);
+  it('excludes development, embedded previews and preview hosts', () => {
+    expect(canTrackAnalytics('localhost', true, true)).toBe(false);
+    expect(canTrackAnalytics('id-preview--abc.lovable.app', true, true)).toBe(false);
+    expect(canTrackAnalytics('app-git-feature-team.vercel.app', true, true)).toBe(false);
+    expect(canTrackAnalytics('recychub.vercel.app', false, true)).toBe(false);
+    expect(canTrackAnalytics('recychub.vercel.app', true, false)).toBe(false);
+    expect(canTrackAnalytics('recychub.vercel.app', true, true)).toBe(true);
   });
-  it("stores refusal and allows withdrawal", () => {
-    saveAnalyticsConsent("declined");
-    expect(readAnalyticsConsent()).toBe("declined");
-    expect(localStorage.getItem(CONSENT_KEY)).toBe("declined");
-    window.gtag = vi.fn();
-    stopAnalytics("G-TEST123");
-    expect((window as unknown as Record<string, unknown>)["ga-disable-G-TEST123"]).toBe(true);
-    expect(window.gtag).toHaveBeenCalledWith("consent", "update", expect.objectContaining({ analytics_storage: "denied" }));
+  it('counts only foreground time, preserving cumulative values on retries', () => {
+    let now = 0; const clock = new ActiveClock(() => now);
+    clock.setActive(true); now = 12_000; expect(clock.seconds()).toBe(12); expect(clock.seconds()).toBe(12);
+    clock.setActive(false); now = 50_000; expect(clock.seconds()).toBe(12);
+    clock.setActive(true); now = 58_000; expect(clock.seconds()).toBe(20);
+    clock.setActive(false); now = 80_000; expect(clock.seconds()).toBe(20);
   });
-  it("excludes development, embedded previews and preview hosts", () => {
-    expect(canTrackAnalytics("localhost", true, true)).toBe(false);
-    expect(canTrackAnalytics("id-preview--abc.lovable.app", true, true)).toBe(false);
-    expect(canTrackAnalytics("app-git-feature-team.vercel.app", true, true)).toBe(false);
-    expect(canTrackAnalytics("recychub.vercel.app", false, true)).toBe(false);
-    expect(canTrackAnalytics("recychub.vercel.app", true, false)).toBe(false);
-    expect(canTrackAnalytics("recychub.vercel.app", true, true)).toBe(true);
+  it('omits private and unknown paths and strips tour identifiers', () => {
+    expect(audiencePath('/tournees/private-id')).toBe('/tournees/:id');
+    expect(audiencePath('/declarer')).toBe('/declarer');
+    expect(audiencePath('/admin')).toBeNull();
+    expect(audiencePath('/auth?phone=private')).toBeNull();
   });
-});
-
-describe("Looker report configuration", () => {
-  it("accepts only Google Looker Studio embed URLs", () => {
-    expect(lookerEmbedUrl("https://lookerstudio.google.com/embed/reporting/report-123/page/page_1")).toBe("https://lookerstudio.google.com/embed/reporting/report-123/page/page_1");
-    expect(lookerEmbedUrl("https://evil.test/embed/reporting/report-123")).toBeNull();
-    expect(lookerEmbedUrl("https://lookerstudio.google.com.evil.test/embed/reporting/report-123")).toBeNull();
-    expect(lookerEmbedUrl("https://user:pass@lookerstudio.google.com/embed/reporting/report-123")).toBeNull();
-    expect(lookerEmbedUrl("https://lookerstudio.google.com/reporting/report-123")).toBeNull();
-    expect(lookerEmbedUrl(undefined)).toBeNull();
+  it('sends only a referrer host, never query or personal URL content', () => {
+    expect(audienceSource('https://example.org/path?phone=123', 'https://recychub.test')).toBe('example.org');
+    expect(audienceSource('https://recychub.test/path', 'https://recychub.test')).toBe('direct');
+    expect(audienceSource('', 'https://recychub.test')).toBe('direct');
+    expect(audienceSource('invalid', 'https://recychub.test')).toBe('direct');
+  });
+  it('classifies screen widths and formats active seconds', () => {
+    expect(audienceDevice(390)).toBe('mobile'); expect(audienceDevice(800)).toBe('tablet'); expect(audienceDevice(1280)).toBe('desktop');
+    expect(formatAudienceDuration(75)).toBe('1 min 15 s'); expect(formatAudienceDuration(0)).toBe('0 s');
   });
 });

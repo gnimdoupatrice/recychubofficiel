@@ -1,12 +1,6 @@
 export type AnalyticsConsent = "accepted" | "declined";
-export const CONSENT_KEY = "recychub-analytics-consent";
-
-declare global {
-  interface Window {
-    dataLayer?: unknown[];
-    gtag?: (...args: unknown[]) => void;
-  }
-}
+// A new destination needs a fresh choice, not the former Google consent.
+export const CONSENT_KEY = "recychub-own-audience-consent-v1";
 
 export function canTrackAnalytics(hostname: string, production: boolean, topLevel: boolean): boolean {
   return production && topLevel && hostname !== "localhost" && hostname !== "127.0.0.1"
@@ -15,68 +9,40 @@ export function canTrackAnalytics(hostname: string, production: boolean, topLeve
       (host) => host === "vercel.app" ? hostname.includes("-git-") && hostname.endsWith(".vercel.app") : hostname === host || hostname.endsWith(`.${host}`),
     );
 }
-
 export function readAnalyticsConsent(): AnalyticsConsent | null {
-  try {
-    const value = localStorage.getItem(CONSENT_KEY);
-    return value === "accepted" || value === "declined" ? value : null;
-  } catch { return null; }
+  try { const value = localStorage.getItem(CONSENT_KEY); return value === "accepted" || value === "declined" ? value : null; }
+  catch { return null; }
 }
-
 export function saveAnalyticsConsent(consent: AnalyticsConsent) {
-  try { localStorage.setItem(CONSENT_KEY, consent); } catch { /* Choice still applies to this page. */ }
+  try { localStorage.setItem(CONSENT_KEY, consent); } catch { /* The choice still applies to the open page. */ }
 }
 
-export function startAnalytics(measurementId: string, consent: AnalyticsConsent | null): boolean {
-  if (consent !== "accepted" || !/^G-[A-Z0-9]+$/.test(measurementId)) return false;
-  const state = window as unknown as Record<string, unknown>;
-  state[`ga-disable-${measurementId}`] = false;
-  if (document.getElementById("recychub-google-analytics")) {
-    window.gtag?.("consent", "update", { analytics_storage: "granted", ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" });
-    return true;
+/** Only route labels are sent, never query strings, account IDs or arbitrary URLs. */
+export function audiencePath(path: string): string | null {
+  if (["/", "/auth", "/declarer", "/prix", "/tableau-de-bord"].includes(path)) return path;
+  if (/^\/tournees\/[^/]+$/.test(path)) return "/tournees/:id";
+  return null;
+}
+export function audienceSource(referrer: string, origin: string): string {
+  if (!referrer) return "direct";
+  try { const url = new URL(referrer); return url.origin === origin ? "direct" : url.hostname.toLowerCase().slice(0, 128); }
+  catch { return "direct"; }
+}
+export function audienceDevice(width: number): "mobile" | "tablet" | "desktop" {
+  return width < 768 ? "mobile" : width < 1024 ? "tablet" : "desktop";
+}
+/** Cumulative foreground time; retries cannot double-count it. */
+export class ActiveClock {
+  private total = 0;
+  private since: number | null = null;
+  constructor(private now: () => number) {}
+  setActive(active: boolean) {
+    if (this.since !== null) this.total += Math.max(0, this.now() - this.since);
+    this.since = active ? this.now() : null;
   }
-  window.dataLayer = window.dataLayer || [];
-  window.gtag = function () {
-    // Google requires the Arguments object, not an array, in the queue.
-    window.dataLayer?.push(arguments);
-  };
-  window.gtag("consent", "default", { analytics_storage: "granted", ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" });
-  window.gtag("set", "developer_id.dZjgwMW", true);
-  window.gtag("js", new Date());
-  window.gtag("config", measurementId, {
-    allow_google_signals: false,
-    allow_ad_personalization_signals: false,
-    page_location: window.location.origin + window.location.pathname,
-  });
-  const script = document.createElement("script");
-  script.id = "recychub-google-analytics";
-  script.async = true;
-  script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(measurementId)}`;
-  document.head.appendChild(script);
-  return true;
+  seconds() { return Math.floor((this.total + (this.since === null ? 0 : Math.max(0, this.now() - this.since))) / 1000); }
 }
-
-export function stopAnalytics(measurementId: string) {
-  const state = window as unknown as Record<string, unknown>;
-  state[`ga-disable-${measurementId}`] = true;
-  window.gtag?.("consent", "update", { analytics_storage: "denied", ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" });
-  for (const cookie of document.cookie.split(";")) {
-    const name = cookie.trim().split("=")[0];
-    if (!name || !/^_ga(?:_|$)/.test(name)) continue;
-    document.cookie = `${name}=; Max-Age=0; path=/`;
-    const parts = window.location.hostname.split(".");
-    for (let index = 0; index < parts.length - 1; index++) {
-      document.cookie = `${name}=; Max-Age=0; path=/; domain=.${parts.slice(index).join(".")}`;
-    }
-  }
-}
-
-export function lookerEmbedUrl(value: string | undefined): string | null {
-  if (!value) return null;
-  try {
-    const url = new URL(value);
-    if (url.protocol !== "https:" || url.hostname !== "lookerstudio.google.com" || url.username || url.password || url.port) return null;
-    if (!/^\/embed\/reporting\/[a-zA-Z0-9_-]+(?:\/page\/[a-zA-Z0-9_-]+)?\/?$/.test(url.pathname)) return null;
-    return url.origin + url.pathname;
-  } catch { return null; }
+export function formatAudienceDuration(seconds: number): string {
+  const safe = Math.max(0, Math.round(seconds));
+  return safe < 60 ? `${safe} s` : `${Math.floor(safe / 60)} min ${safe % 60} s`;
 }
