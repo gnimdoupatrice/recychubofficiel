@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-const state = vi.hoisted(() => ({ path: '/', record: vi.fn(async () => true) }));
+import type { AudiencePulse } from '@/lib/visitor-audience';
+const state = vi.hoisted(() => ({ path: '/', record: vi.fn(async (_pulse: AudiencePulse) => true) }));
 vi.mock('@tanstack/react-router', () => ({ useLocation: () => state.path }));
 vi.mock('@/lib/visitor-audience', () => ({ recordAudience: state.record }));
 vi.mock('@/lib/analytics', async importOriginal => ({ ...await importOriginal<typeof import('@/lib/analytics')>(), canTrackAnalytics: () => true }));
@@ -11,13 +12,13 @@ beforeEach(() => { localStorage.clear(); state.path = '/'; state.record.mockClea
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.useRealTimers(); });
 it('never sends before consent or after refusal and withdrawal', () => {
   render(<AnalyticsConsent />); expect(state.record).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Refuser', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Refuser' }));
   expect(state.record).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Préférences de confidentialité', exact: true }));
-  fireEvent.click(screen.getByRole('button', { name: 'Accepter', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Préférences de confidentialité' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Accepter' }));
   expect(state.record).toHaveBeenCalledTimes(1);
-  fireEvent.click(screen.getByRole('button', { name: 'Préférences de confidentialité', exact: true }));
-  fireEvent.click(screen.getByRole('button', { name: 'Refuser', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Préférences de confidentialité' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Refuser' }));
   const count = state.record.mock.calls.length; vi.advanceTimersByTime(30_000); expect(state.record).toHaveBeenCalledTimes(count);
 });
 it('keeps a single visit across route changes, with separate page IDs and no private parameters', () => {

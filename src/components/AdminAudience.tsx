@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
+import { ClientOnly } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { RefreshCw, BarChart3 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -7,6 +8,8 @@ import { getRegistrationOverview, type RegistrationPeriod } from '@/lib/admin-re
 import { useOnline } from '@/lib/offline';
 import { formatFcfa } from '@/lib/auth';
 import { VisitorAudience } from '@/components/VisitorAudience';
+
+const AudienceCharts = lazy(() => import('@/components/AudienceCharts'));
 
 export function AdminAudience() {
   const [days, setDays] = useState<RegistrationPeriod>(30);
@@ -27,6 +30,7 @@ export function AdminAudience() {
     {(activity.isPending || registrations.isPending) && online && <p role="status" className="mt-4">Chargement du bilan…</p>}
     {[activity.error,registrations.error].map((error,index) => error && <p key={index} role="alert" className="mt-4 text-sm text-destructive">{error.message}</p>)}
     {registrations.data && <section className="mt-6"><h3 className="font-semibold">Nouveaux comptes</h3><dl className="mt-3 grid grid-cols-3 gap-3 border-y border-border py-5">{[['Comptes créés',registrations.data.total],['Ménages',registrations.data.households],['Entreprises',registrations.data.companies]].map(([label,value]) => <div key={label} className="min-w-0"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 text-2xl font-semibold tabular-nums">{value}</dd></div>)}</dl></section>}
+    {registrations.data && <div className="mt-6"><ClientOnly fallback={<p>Chargement du graphique…</p>}><Suspense fallback={<p>Chargement du graphique…</p>}><AudienceCharts registrations={registrations.data} /></Suspense></ClientOnly></div>}
     {data && <>
       <section className="mt-6"><h3 className="font-semibold">Déclarations créées sur la période</h3><p className="mt-1 text-xs text-muted-foreground">État actuel de ces déclarations, même si leur collecte a eu lieu plus tard. Période en jours UTC.</p>
         <dl className="mt-3 grid grid-cols-2 gap-x-5 gap-y-4 border-y border-border py-5 sm:grid-cols-3">{[

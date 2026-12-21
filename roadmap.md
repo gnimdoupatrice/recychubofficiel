@@ -1,4 +1,6 @@
 # Roadmap
+- [x] Graphiques autonomes des visites, du temps actif par page et des inscriptions ; données distinctes, sans faux taux de conversion.
+- [x] Périmètre confirmé : fréquentation du site et temps passé, inscriptions séparées ; pas d’entonnoir de collecte.
 - [ ] Choix Vente/Don conscient : aucune présélection, explications, récapitulatif et tests.
 - [ ] Suivi de fréquentation autonome sans Google : visites, pages, temps actif et comptes connectés ; SQL fourni pour activation manuelle.
 - [ ] Rectification de pesée : interface, historique, protections, file hors connexion et tests ; activation SQL par le propriétaire.
@@ -11,7 +13,7 @@
 - [ ] Recette des ajouts et activation du SQL/stockage sur la base externe existante.
 - [ ] Supervision des gisements en attente par quartier et coordination avec les collecteurs ; code présent, 69 tests existants réussis ; activation du SQL externe et essai connecté attendus.
 - [ ] Suspension/réactivation et anonymisation sécurisée des comptes ; interface et SQL ajoutés ; activation du SQL externe et essai connecté nécessaires. Les données déjà mises en cache sur un téléphone hors connexion ne peuvent pas être effacées à distance.
-- [ ] GA4 existant : validation en production reste distincte du nouveau bilan interne. Ne pas confondre comptes, activité et visites.
+- [x] Suivi sans Google Analytics ; visites, comptes et activité restent distincts.
 - [ ] Gestion des rôles depuis l’administration : interface, confirmation et audit ; activation et essai connecté attendent le SQL sur la base externe.
 - [ ] Annulations avec motifs, limite de 24 h, incidents de tournée et statistiques ; activation et vérification réelle attendent l'exécution du SQL sur le projet externe.
 - [x] Corrections validées : liens d’accueil vers connexion, inscription entreprise équilibrée, déclaration compacte avec kg et matières distinctes ; tests réussis, parcours connecté non vérifié faute de session disponible.
